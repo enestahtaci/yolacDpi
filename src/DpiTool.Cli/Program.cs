@@ -6,7 +6,8 @@ using DpiTool.Dns;
 using DpiTool.Engine;
 using DpiTool.Probe;
 
-const string SvcName = "dpitool";
+const string SvcName = "yolacDpi";
+const string LegacySvcName = "dpitool"; // eski sürümlerin servis adı (kurtarma ve çakışma denetimi için)
 var a = new Args(args);
 if (a.Command != "service-run") Console.OutputEncoding = Encoding.UTF8;
 AppPaths paths;
@@ -72,7 +73,7 @@ int Help()
         Windows servisi (pencere açık kalmadan, bilgisayar açılınca kendiliğinden):
           service status                 servis kurulu mu, çalışıyor mu (değiştirmez)
           service install --profile ID --yes [--no-start]
-                                         exe'yi app\ klasörüne kopyalar, "dpitool" servisini kurar ve başlatır
+                                         exe'yi app\ klasörüne kopyalar, "yolacDpi" servisini kurar ve başlatır
           service start|stop --yes       servisi başlatır / durdurur (durunca DNS geri alınır)
           service update --yes           yeni derlemeyi app\'e kopyalar (servis çalışıyorsa durdurup yeniden başlatır)
           service uninstall --yes        servisi durdurur, siler, DNS'i geri alır
@@ -96,7 +97,7 @@ int Status()
     Console.WriteLine($"Motor ikilileri SHA256: {(bad.Count == 0 ? "doğrulandı" : string.Join("; ", bad))}");
     var conf = Conflicts.Detect();
     Console.WriteLine($"Çakışan WinDivert kullanıcıları: {(conf.Count == 0 ? "yok" : string.Join(", ", conf))}");
-    Console.WriteLine($"dpitool servisi: {Conflicts.ServiceState(SvcName) ?? "kurulu değil"}");
+    Console.WriteLine($"yolacDpi servisi: {Conflicts.ServiceState(SvcName) ?? "kurulu değil"}");
     Console.WriteLine("Profiller:");
     foreach (var f in Directory.GetFiles(paths.Profiles, "*.json"))
     {
@@ -214,7 +215,7 @@ async Task<int> StopCmd()
 {
     if (Conflicts.ServiceState(SvcName) is "RUNNING" or "START_PENDING")
     {
-        if (!Elevation.IsAdmin) throw new InvalidOperationException("dpitool servisi çalışıyor; durdurmak yönetici yetkisi ister (durdur.cmd bunu kendisi ister).");
+        if (!Elevation.IsAdmin) throw new InvalidOperationException("yolacDpi servisi çalışıyor; durdurmak yönetici yetkisi ister (durdur.cmd bunu kendisi ister).");
         StopService(TimeSpan.FromSeconds(a.Int("--timeout", 40)));
         return 0;
     }
@@ -304,7 +305,7 @@ int ServiceCmd()
     {
         case "status":
         {
-            Console.WriteLine($"dpitool servisi: {state ?? "kurulu değil"}");
+            Console.WriteLine($"yolacDpi servisi: {state ?? "kurulu değil"}");
             if (state != null)
             {
                 Console.WriteLine(Sc("qc", SvcName).Output.Trim());
@@ -315,7 +316,7 @@ int ServiceCmd()
         case "install":
         {
             RequireYesAdmin("service install");
-            if (state != null) throw new InvalidOperationException($"dpitool servisi zaten kurulu ({state}). Yeni derleme için: dpitool service update --yes");
+            if (state != null) throw new InvalidOperationException($"yolacDpi servisi zaten kurulu ({state}). Yeni derleme için: dpitool service update --yes");
             var c = Conflicts.Detect();
             if (c.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı ya da açık bir 'dpitool run' penceresi var ({string.Join(", ", c)}). Önce onu kapatın (durdur.cmd).");
             var (_, _, profile) = Prepare(); // profil ve stratejiler geçerli mi — kurmadan önce
@@ -334,7 +335,7 @@ int ServiceCmd()
         }
         case "start":
             RequireYesAdmin("service start");
-            if (state == null) throw new InvalidOperationException("dpitool servisi kurulu değil (dpitool service install --profile ID --yes).");
+            if (state == null) throw new InvalidOperationException("yolacDpi servisi kurulu değil (dpitool service install --profile ID --yes).");
             var conf = Conflicts.Detect().Where(x => !x.Contains(SvcName)).ToList();
             if (conf.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı çalışıyor ({string.Join(", ", conf)}); servis başlatılmadı.");
             StartService();
@@ -346,7 +347,7 @@ int ServiceCmd()
         case "update":
         {
             RequireYesAdmin("service update");
-            if (state == null) throw new InvalidOperationException("dpitool servisi kurulu değil.");
+            if (state == null) throw new InvalidOperationException("yolacDpi servisi kurulu değil.");
             bool wasRunning = state is "RUNNING" or "START_PENDING";
             if (wasRunning) StopService(TimeSpan.FromSeconds(40));
             CopyApp();
@@ -356,7 +357,7 @@ int ServiceCmd()
         case "uninstall":
         {
             RequireYesAdmin("service uninstall");
-            if (state == null) Console.WriteLine("dpitool servisi zaten kurulu değil.");
+            if (state == null) Console.WriteLine("yolacDpi servisi zaten kurulu değil.");
             else
             {
                 StopService(TimeSpan.FromSeconds(40));
@@ -376,7 +377,7 @@ int ServiceCmd()
 
 List<string[]> InstallPlan(string profileId) =>
 [
-    ["create", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile {profileId}", "start=", "auto", "DisplayName=", "dpitool (bağlantı iyileştirme)"],
+    ["create", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile {profileId}", "start=", "auto", "DisplayName=", "yolacDpi"],
     ["description", SvcName, $"zapret winws + yerel DoH DNS yönlendirici (profil {profileId}). Durunca DNS eski haline döner. Kaldırma: dpitool service uninstall --yes"],
     // Çökme (süreç durum bildirmeden kapanırsa) → 5 sn, 30 sn, sonra her seferinde 60 sn sonra yeniden başlat; sayaç 1 günde sıfırlanır.
     // Yapılandırma/çakışma hatasında servis hata koduyla "durdu" der; bu kurtarma eylemini TETİKLEMEZ (sonsuz döngü olmaz).
@@ -410,18 +411,18 @@ void StartService()
 void StopService(TimeSpan timeout)
 {
     var st = Conflicts.ServiceState(SvcName);
-    if (st is null or "STOPPED") { Console.WriteLine($"dpitool servisi zaten çalışmıyor ({st ?? "kurulu değil"})."); return; }
+    if (st is null or "STOPPED") { Console.WriteLine($"yolacDpi servisi zaten çalışmıyor ({st ?? "kurulu değil"})."); return; }
     Sc("stop", SvcName);
     st = WaitService(s => s == "STOPPED", timeout);
     if (st != "STOPPED") throw new InvalidOperationException($"Servis {timeout.TotalSeconds:0} sn içinde durmadı (durum {st}). Gerekirse: kurtar.cmd");
     Console.WriteLine("Servis durdu (DNS eski haline döndü).");
 }
 
-string? WaitService(Func<string?, bool> done, TimeSpan timeout)
+string? WaitService(Func<string?, bool> done, TimeSpan timeout, string? name = null)
 {
     var sw = Stopwatch.StartNew();
     string? st;
-    while (!done(st = Conflicts.ServiceState(SvcName)) && sw.Elapsed < timeout) Thread.Sleep(500);
+    while (!done(st = Conflicts.ServiceState(name ?? SvcName)) && sw.Elapsed < timeout) Thread.Sleep(500);
     return st;
 }
 
@@ -523,19 +524,22 @@ int RecoverCmd()
     var steps = new List<(string Text, Action Act)>();
     var dns = new DnsManager(paths);
 
-    var svc = Conflicts.ServiceState(SvcName);
-    if (svc != null)
-        steps.Add(($"dpitool servisini durdur ve sil   (sc.exe stop {SvcName}; sc.exe delete {SvcName})", () =>
+    // Güncel servis adı + eski sürümlerin adı ("dpitool").
+    foreach (var name in new[] { SvcName, LegacySvcName })
+    {
+        if (Conflicts.ServiceState(name) == null) continue;
+        steps.Add(($"{name} servisini durdur ve sil   (sc.exe stop {name}; sc.exe delete {name})", () =>
         {
-            if (Conflicts.ServiceState(SvcName) is not ("STOPPED" or null))
+            if (Conflicts.ServiceState(name) is not ("STOPPED" or null))
             {
-                Sc("stop", SvcName);
-                if (WaitService(s => s is "STOPPED" or null, TimeSpan.FromSeconds(40)) is not ("STOPPED" or null))
+                Sc("stop", name);
+                if (WaitService(s => s is "STOPPED" or null, TimeSpan.FromSeconds(40), name) is not ("STOPPED" or null))
                     Console.WriteLine("    servis zamanında durmadı; süreci kapatılacak");
             }
-            var r = Sc("delete", SvcName);
+            var r = Sc("delete", name);
             if (r.Code != 0 && !r.Output.Contains("1060")) throw new InvalidOperationException($"sc.exe delete: {r.Output.Trim()}");
         }));
+    }
 
     var me = Environment.ProcessId;
     foreach (var p in Process.GetProcessesByName("dpitool").Where(p => p.Id != me))
@@ -602,7 +606,7 @@ int RecoverCmd()
         return 0;
     }
     Console.WriteLine();
-    Console.WriteLine($"dpitool servisi: {Conflicts.ServiceState(SvcName) ?? "kurulu değil"}");
+    Console.WriteLine($"yolacDpi servisi: {Conflicts.ServiceState(SvcName) ?? "kurulu değil"}");
     var left = Process.GetProcessesByName("dpitool").Where(p => p.Id != me).Select(p => p.Id).ToList();
     Console.WriteLine($"Kalan dpitool süreçleri: {(left.Count == 0 ? "yok" : string.Join(", ", left))}");
     var conf2 = Conflicts.Detect();

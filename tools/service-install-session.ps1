@@ -51,7 +51,7 @@ try {
     $deadline = (Get-Date).AddSeconds(30)
     while (-not (Test-Path $backup) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
     Start-Sleep -Seconds 2
-    Log "servis: $((Get-Service dpitool).Status) / $((Get-Service dpitool).StartType); DNS yedeği: $(Test-Path $backup)"
+    Log "servis: $((Get-Service yolacDpi).Status) / $((Get-Service yolacDpi).StartType); DNS yedeği: $(Test-Path $backup)"
     Log "DNS: $((Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object ServerAddresses | ForEach-Object { "$($_.InterfaceAlias)=$($_.ServerAddresses -join ',')" }) -join '; ')"
     foreach ($n in 'discord.com', 'gateway.discord.gg', 'www.roblox.com') {
         $sw = [Diagnostics.Stopwatch]::StartNew()

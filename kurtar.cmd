@@ -36,12 +36,14 @@ goto end
 :fallback
 echo.
 echo dpitool.exe calistirilamadi; Windows komutlariyla kurtariliyor:
-echo   sc stop dpitool / sc delete dpitool
+echo   sc stop/delete yolacDpi (ve eski adi dpitool)
 echo   DNS'i 127.0.0.1 ya da ::1 olan arayuzler otomatige (DHCP) donduruluyor
 choice /c EH /m "Devam edilsin mi"
 if errorlevel 2 goto end
+sc stop yolacDpi >nul 2>&1
 sc stop dpitool >nul 2>&1
 timeout /t 5 /nobreak >nul
+sc delete yolacDpi
 sc delete dpitool
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-DnsClientServerAddress | Where-Object { $_.ServerAddresses -contains '127.0.0.1' -or $_.ServerAddresses -contains '::1' } | Sort-Object InterfaceIndex -Unique | ForEach-Object { Write-Host ('DHCP: ' + $_.InterfaceAlias); Set-DnsClientServerAddress -InterfaceIndex $_.InterfaceIndex -ResetServerAddresses }; Clear-DnsClientCache; Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object ServerAddresses | Format-Table InterfaceAlias, ServerAddresses -AutoSize"
 

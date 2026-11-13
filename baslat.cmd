@@ -21,7 +21,7 @@ if not errorlevel 1 (
     timeout /t 5 /nobreak >nul
 )
 
-sc query dpitool >nul 2>&1
+sc query yolacDpi >nul 2>&1
 if errorlevel 1 goto console
 app\dpitool.exe service start --yes
 timeout /t 6

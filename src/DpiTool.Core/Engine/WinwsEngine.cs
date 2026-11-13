@@ -162,8 +162,8 @@ public static class Elevation
 /// <summary>Başka bir WinDivert kullanıcısı varsa ikinci bir motor başlatılmaz (çakışır).</summary>
 public static class Conflicts
 {
-    // "dpitool": bu aracın kendi servisi. Servis çalışırken konsoldan ikinci bir run/find başlatılmaz.
-    static readonly string[] Services = ["SplitCordDpiService", "GoodbyeDPI", "zapret", "winws1", "winws2", "dpitool"];
+    // "yolacDpi" (eski adı "dpitool"): bu aracın kendi servisi. Servis çalışırken konsoldan ikinci bir run/find başlatılmaz.
+    static readonly string[] Services = ["SplitCordDpiService", "GoodbyeDPI", "zapret", "winws1", "winws2", "yolacDpi", "dpitool"];
 
     public static List<string> Detect(int? ownPid = null)
     {
