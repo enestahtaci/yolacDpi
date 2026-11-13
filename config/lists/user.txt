@@ -1,0 +1,4 @@
+# Kendi eklediğin alan adları (her satıra bir tane, alt alanlar otomatik kapsanır).
+# Örnek:
+# wattpad.com
+# pastebin.com

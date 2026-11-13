@@ -1,0 +1,19 @@
+{
+  // Türk Telekom. tls/quic: `find` 2026-11-08 18:17–18:25 (results/find/20261108-181734-find.log).
+  // TLS'te 84/84 tam başarılı eşdeğer yedekler: fake-ttl3, fake-split-md5sig, fake-google-ttl3 (çalışmazsa --tls ile dene).
+  // Başarısız: split-1 / split-sni / disorder-sni (24/84), fake-badseq / fake-disorder-badseq (18/84), fake-autottl 80/84.
+  // QUIC: qfake-6 / qfake-google-6 / qfake-ttl3 eşit (12/21); kalan 9 başarısızlık h3 sunmayan adlar (gateway.discord.gg, discord.gg, pastebin.com), DPI değil.
+  // voice: elle Discord ses testinden sonra doldurulur. "verified": resmi Discord + Roblox elle doğrulanınca tarih yazılır.
+  "id": "turktelekom",
+  "name": "Türk Telekom",
+  "verified": null,
+  "notes": "2026-11-08 teşhisi: DNS sinkhole 195.175.254.2, port 53 müdahalesi, SNI'ya göre RST enjeksiyonu, SNI'ya göre QUIC düşürme. IP engeli görülmedi. find: tls=fake-md5sig 84/84 (kontrol hatası 0), quic=qfake-6.",
+  "sinkholeIps": [ "195.175.254.2" ],
+  // dnsMode "local": run sırasında 127.0.0.1:53'te DoH yönlendirici (K14). "windows": Windows yerleşik DoH (K6, Electron'u kapsamıyor).
+  "dnsMode": "local",
+  "dnsServers": [ "1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001" ],
+  "lists": [ "discord.txt", "roblox.txt", "user.txt" ],
+  "tls": "fake-md5sig",
+  "quic": "qfake-6",
+  "voice": null
+}

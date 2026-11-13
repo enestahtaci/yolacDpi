@@ -1,0 +1,7 @@
+# Roblox alan adları. Alt alan adları otomatik kapsanır.
+# Not (2026-11-08 ölçümü): rbxcdn.com alt alanları TT'de engelli değildi; listede kalmaları zararsız.
+roblox.com
+rbxcdn.com
+roblox.qq.com
+robloxlabs.com
+rbx.com

@@ -1,0 +1,23 @@
+# Ölçülecek alan adları. Biçim: alan_adı  grup  [yol]
+# grup: target = hedef, blocked = bilinen engelli örnek, control = engelsiz kontrol
+# yol verilmezse "/" istenir. Satır başı # yorumdur.
+
+discord.com              target
+gateway.discord.gg       target
+cdn.discordapp.com       target
+media.discordapp.net     target
+discord.gg               target
+discordapp.com           target
+roblox.com               target
+www.roblox.com           target
+apis.roblox.com          target
+# rbxcdn.com: kök alanın A kaydı yok (5 çözümleyicide de), yalnız alt alanlar test edilir
+tr.rbxcdn.com            target
+c0.rbxcdn.com            target
+
+wattpad.com              blocked
+imgur.com                blocked
+pastebin.com             blocked
+
+www.google.com           control
+www.cloudflare.com       control

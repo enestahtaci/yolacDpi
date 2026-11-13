@@ -1,0 +1,9 @@
+bin/
+obj/
+*.user
+.vs/
+third_party_src/
+vendor/
+state/
+app/
+results/

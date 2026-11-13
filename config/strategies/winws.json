@@ -1,0 +1,26 @@
+{
+  // Aday stratejiler. SIRA ÖNEMLİ: `find` eşit sonuçta listede önce geleni seçer, bu yüzden
+  // daha basit / engelsiz siteleri bozma ihtimali daha düşük olanlar önce.
+  // {fake} → zapret'in files/fake klasörü. Yeni bir ISS için yeni aday eklemek kod değişikliği gerektirmez.
+  "engine": "winws",
+  "tls": [
+    { "id": "split-1",            "args": "--dpi-desync=multisplit --dpi-desync-split-pos=1",                       "note": "sahte paket yok; ClientHello'yu 1. bayttan böler" },
+    { "id": "split-sni",          "args": "--dpi-desync=multisplit --dpi-desync-split-pos=1,midsld",                "note": "SNI'nın ortasından da böler" },
+    { "id": "disorder-sni",       "args": "--dpi-desync=multidisorder --dpi-desync-split-pos=1,midsld",             "note": "parçaları ters sırada gönderir (GoodbyeDPI --reverse-frag benzeri)" },
+    { "id": "fake-md5sig",        "args": "--dpi-desync=fake --dpi-desync-fooling=md5sig",                          "note": "sahte ClientHello, sunucunun atacağı MD5 seçeneğiyle" },
+    { "id": "fake-badseq",        "args": "--dpi-desync=fake --dpi-desync-fooling=badseq",                          "note": "sahte paket geçersiz SEQ ile (GoodbyeDPI --wrong-seq benzeri)" },
+    { "id": "fake-ttl3",          "args": "--dpi-desync=fake --dpi-desync-ttl=3",                                   "note": "sahte paket TTL=3 (SplitCord'un TT'de doğruladığı)" },
+    { "id": "fake-autottl",       "args": "--dpi-desync=fake --dpi-desync-autottl=-1:3-20",                         "note": "TTL mesafeye göre otomatik (GoodbyeDPI --auto-ttl benzeri)" },
+    { "id": "fake-split-md5sig",  "args": "--dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-fooling=md5sig" },
+    { "id": "fake-disorder-badseq", "args": "--dpi-desync=fake,multidisorder --dpi-desync-split-pos=1,midsld --dpi-desync-fooling=badseq" },
+    { "id": "fake-google-ttl3",   "args": "--dpi-desync=fake --dpi-desync-ttl=3 --dpi-desync-fake-tls={fake}/tls_clienthello_www_google_com.bin" }
+  ],
+  "quic": [
+    { "id": "qfake-6",            "args": "--dpi-desync=fake --dpi-desync-repeats=6",                               "note": "zapret'in standart sahte QUIC Initial'ı, 6 kez" },
+    { "id": "qfake-google-6",     "args": "--dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic={fake}/quic_initial_www_google_com.bin" },
+    { "id": "qfake-ttl3",         "args": "--dpi-desync=fake --dpi-desync-repeats=4 --dpi-desync-ttl=3" }
+  ],
+  "voice": [
+    { "id": "vfake-6",            "args": "--dpi-desync=fake --dpi-desync-repeats=6",                               "note": "yalnızca Discord IP Discovery + STUN paketlerine; elle test edilir" }
+  ]
+}

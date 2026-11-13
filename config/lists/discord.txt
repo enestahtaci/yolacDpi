@@ -1,0 +1,18 @@
+# Discord alan adları. Alt alan adları otomatik kapsanır (winws --hostlist).
+discord.com
+discord.gg
+discord.media
+discord.co
+discord.app
+discord.dev
+discord.gift
+discord.gifts
+discord.new
+discord.store
+discord.status
+discordapp.com
+discordapp.net
+discordcdn.com
+discordstatus.com
+discordsays.com
+dis.gd
