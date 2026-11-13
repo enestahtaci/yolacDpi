@@ -1,12 +1,14 @@
 # yolacDpi
 
-Windows için **DPI atlatma / sansür aşma yardımcı aracı**. İnternet sağlayıcının derin paket incelemesiyle (DPI) ve DNS sahteciliğiyle uyguladığı engelleri, yalnızca kendi bilgisayarındaki trafiği değiştirerek aşmaya çalışır. VPN değildir: trafik başka bir sunucu üzerinden dolaşmaz, ping artmaz.
+**Yerel şifreli DNS (DoH) ve bağlantı iyileştirme aracı.** Şu an Windows için hazır; macOS (Apple Silicon) sürümü geliyor.
+
+İnternet sağlayıcı kaynaklı DNS ve paket incelemesi (DPI) sorunları yüzünden açılmayan ya da yavaş açılan bağlantıları, yalnızca kendi bilgisayarındaki trafiği düzenleyerek düzeltmeye çalışır. VPN değildir: trafik başka bir sunucu üzerinden dolaşmaz, ping artmaz.
 
 İki parçadan oluşur:
-- **Paket motoru:** [zapret](https://github.com/bol-van/zapret)'in `winws`'i. Yalnızca listedeki alan adlarına giden bağlantılarda, DPI'ı şaşırtan sahte paketler gönderir.
+- **Paket motoru:** [zapret](https://github.com/bol-van/zapret)'in `winws`'i. Yalnızca listedeki alan adlarına giden bağlantılarda, bağlantının araya giren paket incelemesi yüzünden kesilmemesi için ek paketler gönderir.
 - **Yerel DNS yönlendirici:** `127.0.0.1:53`'te çalışır ve DNS sorgularını şifreli DNS'e (DoH, Cloudflare) iletir. Böylece sağlayıcının sahte DNS cevapları devre dışı kalır. Electron uygulamaları (ör. masaüstü Discord) da kapsanır.
 
-> **Uyarı:** Hiçbir site ya da uygulama için çalışma garantisi yoktur. Engeller sağlayıcıya göre değişir ve zamanla evrilir. Yöntem bugün çalışsa bile yarın çalışmayabilir. Şu ana kadar yalnızca **Türk Telekom**'da, Windows 11'de denendi.
+> **Uyarı:** Hiçbir site ya da uygulama için çalışma garantisi yoktur. Sağlayıcıların ağ davranışı farklıdır ve zamanla evrilir. Yöntem bugün çalışsa bile yarın çalışmayabilir. Şu ana kadar yalnızca **Türk Telekom**'da, Windows 11'de denendi.
 
 ## Gereksinimler
 - Windows 10/11, x64

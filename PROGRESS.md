@@ -1,6 +1,6 @@
 # İlerleme
 
-Plan: Claude Code plan dosyası (yerel, depoda değil; onaylandı 2026-11-08).
+Plan: yerel plan dosyası (depoda değil; onaylandı 2026-11-08).
 
 ## Aşama 1 — Teşhis (devam ediyor)
 

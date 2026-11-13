@@ -47,7 +47,7 @@ catch (Exception ex)
 int Help()
 {
     Console.WriteLine("""
-        dpitool — DPI atlatma / sansür aşma yardımcı aracı (zapret winws + Windows DoH)
+        dpitool — yerel şifreli DNS (DoH) ve bağlantı iyileştirme aracı (zapret winws + DoH yönlendirici)
 
         Sistemi DEĞİŞTİRMEYEN komutlar:
           status                         motor, çakışma, profil ve DNS durumu
@@ -376,7 +376,7 @@ int ServiceCmd()
 
 List<string[]> InstallPlan(string profileId) =>
 [
-    ["create", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile {profileId}", "start=", "auto", "DisplayName=", "dpitool (DPI atlatma)"],
+    ["create", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile {profileId}", "start=", "auto", "DisplayName=", "dpitool (bağlantı iyileştirme)"],
     ["description", SvcName, $"zapret winws + yerel DoH DNS yönlendirici (profil {profileId}). Durunca DNS eski haline döner. Kaldırma: dpitool service uninstall --yes"],
     // Çökme (süreç durum bildirmeden kapanırsa) → 5 sn, 30 sn, sonra her seferinde 60 sn sonra yeniden başlat; sayaç 1 günde sıfırlanır.
     // Yapılandırma/çakışma hatasında servis hata koduyla "durdu" der; bu kurtarma eylemini TETİKLEMEZ (sonsuz döngü olmaz).

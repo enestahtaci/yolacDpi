@@ -76,7 +76,7 @@ try {
  2. Bir ses kanalına gir. Bağlanıyor mu, sesler geliyor mu?
  3. Roblox'ta bir oyuna gir.
  4. (İsteğe bağlı) Normalde oynadığın başka bir oyuna gir: giriş ve ping her zamanki gibi mi?
- 5. Sonuçları Claude'a yaz.
+ 5. Sonuçları not al.
 
  Ses BAĞLANMAZSA buraya  s  yazıp Enter'a bas: ses profiliyle yeniden başlatırım, tekrar dene.
  Bitirince sadece Enter'a bas: her şey eski haline döner (DNS, SplitCord servisi).
