@@ -79,3 +79,4 @@ Karar: **b + c**: Windows yerleşik DoH (sistem geneli) + zapret winws v72.13 (y
 - 2026-11-08 20:36 · `SplitCordDpiService` başlangıç türü Auto → Manual (onaylı). Geri alma: `sc.exe config SplitCordDpiService start= auto`
 - 2026-11-09 00:01 · `dpitool` Windows servisi kuruldu (otomatik başlangıç, LocalSystem, exe `app\dpitool.exe`); SplitCord servisi durduruldu (Manual, silinmedi). DNS servis çalışırken 127.0.0.1 (yedek `state/dns-backup.json`). Geri alma: `servis-kaldir.cmd`; her şey için `kurtar.cmd`.
 - 2026-11-08 · `winget show` çalıştırırken `--accept-source-agreements` kullandım (winget kaynak sözleşmesi kabul edildi; onay sormadan yaptım, kullanıcıya bildirildi).
+- 2026-11-13 · `dpitool` servisinin görünen adı "dpitool (DPI atlatma)" → "dpitool (bağlantı iyileştirme)" (kullanıcı isteği, `sc.exe config dpitool DisplayName= ...`). Geri alma: aynı komut eski adla.
