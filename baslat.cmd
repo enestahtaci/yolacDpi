@@ -28,6 +28,8 @@ timeout /t 6
 exit /b
 
 :console
-"src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe" run --profile turktelekom --yes %*
+set "PROFILE=turktelekom"
+if exist config\profiles\auto.json set "PROFILE=auto"
+"src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe" run --profile %PROFILE% --yes %*
 echo.
 pause

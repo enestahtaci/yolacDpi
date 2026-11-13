@@ -159,3 +159,25 @@ Her kayıt: tarih · karar · gerekçe · durum (geçerli / değişti → hangi 
   - `--splitcord-auto` verilirse SplitCord'u yeniden Otomatik başlatmaya alır.
 - **Kurtarma yedeği:** `kurtar.cmd`, exe çalışmazsa Windows komutlarıyla (`sc delete`, `Set-DnsClientServerAddress -ResetServerAddresses`) aynı işi yapar.
 - **Bilinen sınır:** Servis yalnızca açılışta varolan bağlı arayüzlerin DNS'ini değiştirir; sonradan bağlanan yeni bir ağ bağdaştırıcısı kapsanmaz. Çakışma yalnızca başlangıçta denetlenir (periyodik uyarı hâlâ yapılacak).
+
+> Not: K16–K19 macOS oturumuna ayrıldı (o oturum Mac kararlarını oradan numaralandırıyor). Windows kararları K20'den devam eder.
+
+## K20 · Tek tıkla kurulum: `setup` / `kurulum.cmd` (kullanıcı isteği 2026-11-13)
+- **Amaç:** Farklı ISS'lerde kullanıcının elle `probe`/`find`/profil/servis adımlarını yapmasına gerek kalmasın.
+- **Akış:**
+  1. Kendi servisimiz çalışıyorsa ölçüm için geçici durdurulur. Başka bir DPI aracı varsa reddedilir (onları kendiliğinden durdurmayız).
+  2. Ham probe çalışır (DNS dahil, 3 deneme).
+  3. Teşhis yapılır: DNS / SNI / QUIC / IP engeli, kontrol sitelerinin durumu ve DoH erişimi. Kontrol siteleri de bozuksa durur (genel bağlantı sorunu). Hiç engel yoksa kurmaz.
+  4. Strateji araması yalnızca gerekene yapılır. SNI engeli varsa TLS adayları, QUIC engeli varsa QUIC adayları denenir. `EarlyStop` ile ilk kusursuz adayda (hedeflerin hepsi açık, kontrol hatası 0) durulur. Katalog "önce az müdahaleli" sıralı olduğu için en sade çalışan yöntem seçilir. `--full` ile tüm adaylar denenir.
+  5. `config/profiles/auto.json` yazılır. DNS modu: DNS engeli varsa ve DoH erişilebiliyorsa `local`, yoksa `none`. DoH sunucusu Cloudflare'e erişilebiliyorsa Cloudflare, değilse Google. Listeler `config/lists/*.txt`'in tümü.
+  6. Servis kurulur ya da `sc config binPath` ile `--profile auto`'ya çevrilir, sonra başlatılır.
+  7. Aynı ölçüm servis çalışırken tekrarlanır. Önce/sonra özeti yalnızca `target` grubunu sayar; `blocked` örnekleri listelerde olmadığı için teşhis amaçlıdır.
+- **Geri dönüş:** Yeni ayar uygulanmadan önce hata ya da iptal olursa eski binPath geri yazılır ve servis eski haliyle başlatılır. Uygulandıktan sonra geri almak için `kurtar.cmd`.
+- **`diagnose --report`:** Kayıtlı bir probe JSON'u üzerinde aynı karar mantığını çalıştırır, sistemi değiştirmez. TT raporlarıyla denendi:
+  - ham ölçüm → DNS + SNI + QUIC, dns=local;
+  - araç açıkken → yalnızca `blocked` örneklerinde SNI kalıyor (beklenen).
+- **Sınırlar:**
+  - Strateji kataloğu hâlâ TT'ye göre (10 TLS, 3 QUIC). Başka ISS'ler için genişletilmeli (sıradaki adım).
+  - `auto.json` makineye özgü olduğu için git dışında.
+  - Gerçek uçtan uca deneme henüz yapılmadı.
+

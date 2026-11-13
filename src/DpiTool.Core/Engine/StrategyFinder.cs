@@ -30,38 +30,52 @@ public sealed class StrategyFinder(AppPaths paths, WinwsEngine engine, StrategyC
 {
     public ProbeOptions Probe { get; set; } = new() { Trials = 3, CheckDns = false, Parallel = 4, Timeout = TimeSpan.FromSeconds(5) };
 
-    public async Task<(List<FindRow> rows, Strategy? tls, Strategy? quic)> RunAsync(IReadOnlyList<DomainSpec> domains, IReadOnlyList<string> hostlistFiles, CancellationToken ct)
+    /// <summary>true: ilk kusursuz adayda (hedeflerin hepsi açık, kontrol hatası yok) aramayı bitirir. Katalog sırası "önce az müdahaleli" olduğu için bu en sade çalışan stratejiyi verir.</summary>
+    public bool EarlyStop { get; set; }
+
+    public async Task<(List<FindRow> rows, Strategy? tls, Strategy? quic)> RunAsync(IReadOnlyList<DomainSpec> domains, IReadOnlyList<string> hostlistFiles, CancellationToken ct,
+        bool searchTls = true, bool searchQuic = true)
     {
         var targets = domains.Where(d => d.Group != "control").Select(d => d.Host).ToList();
         var rows = new List<FindRow>();
         Strategy? bestTls = null; FindRow? bestTlsRow = null;
 
-        foreach (var cand in catalog.Tls)
+        if (searchTls)
         {
-            ct.ThrowIfCancellationRequested();
-            var row = await TryAsync("tls", cand, new Selection(cand, null, null, hostlistFiles, targets), domains, quic: false);
-            rows.Add(row);
-            if (row.Started && row.TargetRate > 0 && (bestTlsRow == null || Better(row, bestTlsRow)))
-            { bestTls = cand; bestTlsRow = row; }
+            foreach (var cand in catalog.Tls)
+            {
+                ct.ThrowIfCancellationRequested();
+                var row = await TryAsync("tls", cand, new Selection(cand, null, null, hostlistFiles, targets), domains, quic: false);
+                rows.Add(row);
+                if (row.Started && row.TargetRate > 0 && (bestTlsRow == null || Better(row, bestTlsRow)))
+                { bestTls = cand; bestTlsRow = row; }
+                if (EarlyStop && Perfect(row)) { log($"   kusursuz sonuç; kalan TLS adayları denenmeyecek"); break; }
+            }
+            if (bestTls == null) { log("Hiçbir TLS adayı hedef alanlara erişim sağlamadı."); return (rows, null, null); }
+            log($"En iyi TLS: {bestTls.Id} ({bestTlsRow!.TargetOk}/{bestTlsRow.TargetTotal}, kontrol hatası {bestTlsRow.ControlFailures})");
         }
-        if (bestTls == null) { log("Hiçbir TLS adayı hedef alanlara erişim sağlamadı."); return (rows, null, null); }
-        log($"En iyi TLS: {bestTls.Id} ({bestTlsRow!.TargetOk}/{bestTlsRow.TargetTotal}, kontrol hatası {bestTlsRow.ControlFailures})");
+        if (!searchQuic) return (rows, bestTls, null);
 
         Strategy? bestQuic = null; FindRow? bestQuicRow = null;
-        // Kıyas noktası: QUIC desync'i yokken.
-        rows.Add(await TryAsync("quic", new Strategy { Id = "(yok)" }, new Selection(bestTls, null, null, hostlistFiles, targets), domains, quic: true));
+        int ctrlLimit = bestTlsRow?.ControlFailures ?? 0;
+        // Kıyas noktası: QUIC desync'i yokken (winws'in çalışması için en az bir bileşen gerekir).
+        if (bestTls != null)
+            rows.Add(await TryAsync("quic", new Strategy { Id = "(yok)" }, new Selection(bestTls, null, null, hostlistFiles, targets), domains, quic: true));
         foreach (var cand in catalog.Quic)
         {
             ct.ThrowIfCancellationRequested();
             var row = await TryAsync("quic", cand, new Selection(bestTls, cand, null, hostlistFiles, targets), domains, quic: true);
             rows.Add(row);
-            if (row.Started && row.QuicRate > 0 && row.ControlFailures <= bestTlsRow.ControlFailures &&
+            if (row.Started && row.QuicRate > 0 && row.ControlFailures <= ctrlLimit &&
                 (bestQuicRow == null || row.QuicRate > bestQuicRow.QuicRate))
             { bestQuic = cand; bestQuicRow = row; }
+            if (EarlyStop && row.Started && row.QuicTotal > 0 && row.QuicOk == row.QuicTotal && row.ControlFailures <= ctrlLimit) break;
         }
         log(bestQuic == null ? "Hiçbir QUIC adayı engelli adlarda QUIC el sıkışmasını geçiremedi." : $"En iyi QUIC: {bestQuic.Id} ({bestQuicRow!.QuicOk}/{bestQuicRow.QuicTotal})");
         return (rows, bestTls, bestQuic);
     }
+
+    static bool Perfect(FindRow r) => r.Started && r.TargetTotal > 0 && r.TargetOk == r.TargetTotal && r.ControlFailures == 0;
 
     /// <summary>Hedef oranı yüksek olan; eşitse kontrolü daha az bozan; eşitse listede önce gelen (mevcut) kazanır.</summary>
     static bool Better(FindRow a, FindRow b) =>

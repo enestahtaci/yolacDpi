@@ -38,18 +38,30 @@
 ## Kullanım
 Kök klasördeki dosyalara çift tıklaman yeterli. Hepsi yönetici izni ister.
 
+**İlk kez kuruyorsan `kurulum.cmd`'ye çift tıkla.** Sihirbaz şunları yapar (5–10 dakika; bu sırada internet birkaç kez kısa süre aksayabilir):
+1. **Teşhis:** Bağlantını hiçbir araç olmadan ölçer. DNS sahte mi, site adına göre bağlantı kesiliyor mu, QUIC düşüyor mu, IP engeli var mı?
+2. **Arama:** Yalnızca gereken stratejileri dener. Az müdahaleli olanlardan başlar ve ilk kusursuz sonuçta durur. Sadece DNS sorunu varsa paket motoru hiç kullanılmaz.
+3. **Profil:** Sonucu `config/profiles/auto.json` olarak yazar.
+4. **Servis:** `yolacDpi` servisini bu profille kurar ya da günceller.
+5. **Doğrulama:** Aynı ölçümü tekrarlar ve önce/sonra sonucunu gösterir.
+
+Yarıda kalırsa ya da iptal edilirse eski servis eski ayarıyla geri başlatılır. İnternet sağlayıcın değişirse ya da bir şey yeniden açılmaz olursa `kurulum.cmd`'yi tekrar çalıştırman yeterli.
+
 | Dosya | Ne yapar |
 |---|---|
+| `kurulum.cmd` | **Tek tıkla kurulum** (yukarıda). |
 | `baslat.cmd` | Aracı başlatır. Servis kurulu değilse pencere açık kaldıkça çalışır; pencereyi kapatmak ya da Ctrl+C her şeyi geri alır. |
 | `durdur.cmd` | Çalışan aracı (pencere ya da servis) durdurur. DNS eski haline döner. |
 | `servis-kur.cmd` | Windows servisi olarak kurar. Pencere gerekmez, bilgisayar açılınca kendiliğinden başlar. |
 | `servis-kaldir.cmd` | Servisi durdurur ve siler. DNS eski haline döner. |
 | `kurtar.cmd` | **Bir sorun olursa:** aracın yaptığı her şeyi geri alır. Önce ne yapacağını gösterir, onay ister. |
 
-`baslat.cmd` ve `servis-kur.cmd` şu an `turktelekom` profilini kullanır.
+`baslat.cmd` ve `servis-kur.cmd`, `kurulum.cmd`'nin yazdığı `auto` profilini kullanır; o yoksa örnek `turktelekom` profilini.
 
 ### Komut satırı
 ```
+yolacdpi setup --yes [--full]        tek tıkla kurulum (kurulum.cmd); --full tüm adayları dener
+yolacdpi diagnose --report X.json    kayıtlı bir ölçümden teşhis ve setup planı (değiştirmez)
 yolacdpi status                      durum: motor, çakışmalar, profiller, DNS
 yolacdpi probe [--label X]           alan adı başına engel türünü ölçer (results/)
 yolacdpi find --yes                  aday stratejileri tek tek dener ve puanlar
@@ -67,7 +79,7 @@ Stratejiler, alan adı listeleri ve sağlayıcı profilleri koddan ayrıdır. G�
 - `config/lists/*.txt`: hangi alan adlarına uygulanacağı. Kendi eklemelerin için `user.txt`.
 - `config/profiles/*.json`: sağlayıcı profili. `turktelekom.json` örnek alınabilir.
 
-Önerilen sıra:
+En kolayı `kurulum.cmd`. Elle yapmak istersen önerilen sıra:
 1. `yolacdpi probe --label once` ile ölç.
 2. `yolacdpi find --yes` ile en iyi stratejiyi bul.
 3. Yeni bir profil dosyası yaz.

@@ -7,3 +7,5 @@ vendor/
 state/
 app/
 results/
+config/profiles/auto.json
+config/profiles/auto.json.bak
