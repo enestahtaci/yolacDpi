@@ -30,7 +30,7 @@
    ```
 4. Kontrol et (sistemi değiştirmez):
    ```bash
-   src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe status
+   src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe status
    ```
    - `Motor ikilileri SHA256: doğrulandı` yazmalı.
    - Dosyalar `config/engines.json`'daki değerlerle eşleşmezse araç motoru başlatmaz.
@@ -50,16 +50,16 @@ Kök klasördeki dosyalara çift tıklaman yeterli. Hepsi yönetici izni ister.
 
 ### Komut satırı
 ```
-dpitool status                      durum: motor, çakışmalar, profiller, DNS
-dpitool probe [--label X]           alan adı başına engel türünü ölçer (results/)
-dpitool find --yes                  aday stratejileri tek tek dener ve puanlar
-dpitool run --profile ID --yes      bu pencerede çalıştırır
-dpitool stop                        çalışan aracı durdurur
-dpitool service install|start|stop|update|uninstall|status
-dpitool dns status|plan|apply|revert
-dpitool recover [--yes]             her şeyi geri alır (--yes olmadan yalnızca planı gösterir)
+yolacdpi status                      durum: motor, çakışmalar, profiller, DNS
+yolacdpi probe [--label X]           alan adı başına engel türünü ölçer (results/)
+yolacdpi find --yes                  aday stratejileri tek tek dener ve puanlar
+yolacdpi run --profile ID --yes      bu pencerede çalıştırır
+yolacdpi stop                        çalışan aracı durdurur
+yolacdpi service install|start|stop|update|uninstall|status
+yolacdpi dns status|plan|apply|revert
+yolacdpi recover [--yes]             her şeyi geri alır (--yes olmadan yalnızca planı gösterir)
 ```
-Sistemi değiştiren her komut `--yes` ve yönetici yetkisi ister. Ayrıntı: `dpitool help`.
+Sistemi değiştiren her komut `--yes` ve yönetici yetkisi ister. Ayrıntı: `yolacdpi help`.
 
 ## Başka bir sağlayıcıda kullanmak
 Stratejiler, alan adı listeleri ve sağlayıcı profilleri koddan ayrıdır. Güncellemek için kodu değiştirmek gerekmez:
@@ -68,10 +68,10 @@ Stratejiler, alan adı listeleri ve sağlayıcı profilleri koddan ayrıdır. G�
 - `config/profiles/*.json`: sağlayıcı profili. `turktelekom.json` örnek alınabilir.
 
 Önerilen sıra:
-1. `dpitool probe --label once` ile ölç.
-2. `dpitool find --yes` ile en iyi stratejiyi bul.
+1. `yolacdpi probe --label once` ile ölç.
+2. `yolacdpi find --yes` ile en iyi stratejiyi bul.
 3. Yeni bir profil dosyası yaz.
-4. `dpitool run --profile <id> --yes` ile dene.
+4. `yolacdpi run --profile <id> --yes` ile dene.
 
 ## Antivirüs uyarısı
 WinDivert, paketleri yakalayıp değiştirebilen imzalı bir sürücüdür. Bu yüzden bazı antivirüsler onu "potansiyel olarak istenmeyen" ya da kötü amaçlı olarak işaretler. Geliştirme sırasında Windows Defender, resmi WinDivert arşivini `Misleading:Win32/Malgent!AMTB` olarak işaretledi.
@@ -83,7 +83,7 @@ WinDivert, paketleri yakalayıp değiştirebilen imzalı bir sürücüdür. Bu y
   - Önceki ayarlar `state\dns-backup.json`'a yedeklenir, kapanınca geri yüklenir.
   - Bilgisayar kapanırken geri alma yetişmezse, servis bir sonraki açılışta önce yedeği geri yükler.
 - **WinDivert sürücüsü:** winws çalışırken yüklenir.
-- **Servis (isteğe bağlı):** `dpitool` adlı, otomatik başlayan bir Windows servisi. Programı `app\` klasöründen çalıştırır.
+- **Servis (isteğe bağlı):** `yolacdpi` adlı, otomatik başlayan bir Windows servisi. Programı `app\` klasöründen çalıştırır.
 - **Gizlilik:** DNS sorguların Cloudflare'in DoH sunucusuna gider (`config/profiles/*.json` içindeki `dnsServers`).
 - Başka bir bilgisayara ya da ağa dokunmaz. Güvenlik duvarı ayarlarını değiştirmez.
 

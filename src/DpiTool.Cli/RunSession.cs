@@ -79,7 +79,7 @@ sealed class RunSession : IDisposable
             if (_dnsChanged)
             {
                 try { _dns.Revert(); _log("DNS eski haline döndü."); }
-                catch (Exception ex) { _log($"DNS geri alınamadı: {ex.Message}  Elle: dpitool dns revert --yes  (ya da kurtar.cmd)"); }
+                catch (Exception ex) { _log($"DNS geri alınamadı: {ex.Message}  Elle: yolacdpi dns revert --yes  (ya da kurtar.cmd)"); }
             }
             if (_fwd != null)
             {

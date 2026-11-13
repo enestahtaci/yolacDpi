@@ -1,15 +1,15 @@
 ﻿#Requires -RunAsAdministrator
 # Gerçek kullanım testi: SplitCord servisini GEÇİCİ durdurur → ham ölçüm → DNS'i DoH'a çevirir (yedekli) →
-# dpitool run → sonra ölçüm → kullanıcı Discord/Roblox'u elle dener → HER ŞEYİ eski haline döndürür.
+# yolacdpi run → sonra ölçüm → kullanıcı Discord/Roblox'u elle dener → HER ŞEYİ eski haline döndürür.
 # Geri alma 'finally' içinde: hata olsa da, Ctrl+C'ye basılsa da çalışır.
 # Pencere X ile kapatılırsa 'finally' çalışmayabilir. Elle geri alma (yönetici terminalinde):
-#   src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe dns revert --yes
+#   src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe dns revert --yes
 #   sc.exe start SplitCordDpiService
-# (dpitool run penceresi kapanınca winws de kapanır.)
+# (yolacdpi run penceresi kapanınca winws de kapanır.)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'results\splitcord-service.log'
-$exe = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe'
+$exe = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe'
 $backup = Join-Path $root 'state\dns-backup.json'
 $svc = 'SplitCordDpiService'
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
@@ -45,13 +45,13 @@ try {
     $left = Get-Process -Name winws, winws2, goodbyedpi, ciadpi -ErrorAction SilentlyContinue
     if ($left) { throw "Hâlâ çalışan DPI süreçleri var: $(($left | ForEach-Object { "$($_.Name)($($_.Id))" }) -join ', '). Oturum iptal." }
 
-    # 3) dpitool run ayrı pencerede: winws + yerel DoH yönlendirici; DNS'i kendisi değiştirir ve kapanırken geri alır.
+    # 3) yolacdpi run ayrı pencerede: winws + yerel DoH yönlendirici; DNS'i kendisi değiştirir ve kapanırken geri alır.
     function Start-Run([switch]$Voice) {
         $a = @('run', '--profile', 'turktelekom', '--yes'); if ($Voice) { $a += '--voice' }
         $p = Start-Process -FilePath $exe -ArgumentList $a -WorkingDirectory $root -PassThru
         Start-Sleep -Seconds 8
-        if ($p.HasExited) { throw "dpitool run hemen kapandı (çıkış kodu $($p.ExitCode)). Log: state\logs" }
-        Log "dpitool run çalışıyor (PID $($p.Id), ses profili: $([bool]$Voice))"
+        if ($p.HasExited) { throw "yolacdpi run hemen kapandı (çıkış kodu $($p.ExitCode)). Log: state\logs" }
+        Log "yolacdpi run çalışıyor (PID $($p.Id), ses profili: $([bool]$Voice))"
         return $p
     }
     function Stop-Run($p) {
@@ -61,10 +61,10 @@ try {
     }
     $run = Start-Run
 
-    # 4) Ölçüm: yerel DoH yönlendirici + dpitool. Sistem DNS'i artık 127.0.0.1.
+    # 4) Ölçüm: yerel DoH yönlendirici + yolacdpi. Sistem DNS'i artık 127.0.0.1.
     Log "DNS: $((Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object ServerAddresses | ForEach-Object { "$($_.InterfaceAlias)=$($_.ServerAddresses -join ',')" }) -join '; ')"
-    Log "ölçüm: yerel DoH + dpitool"
-    & $exe probe --label D-local-doh-dpitool --trials 3
+    Log "ölçüm: yerel DoH + yolacdpi"
+    & $exe probe --label D-local-doh-yolacdpi --trials 3
     if ($LASTEXITCODE -ne 0) { throw "probe başarısız ($LASTEXITCODE)" }
 
     # 7) Elle test.
@@ -93,7 +93,7 @@ try {
     Log "kullanıcı testi bitirdi"
 }
 finally {
-    # 8) Eski hale dön: dpitool run → DNS → SplitCord servisi.
+    # 8) Eski hale dön: yolacdpi run → DNS → SplitCord servisi.
     try { Stop-Run $run } catch { Log "Stop-Run hatası: $($_.Exception.Message)" }
     Start-Sleep -Seconds 1
     $mine = Get-Process -Name winws -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root*" }

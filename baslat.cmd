@@ -1,5 +1,5 @@
 @echo off
-rem dpitool'u Turk Telekom profiliyle baslatir. Cift tikla; yonetici izni ister.
+rem yolacdpi'u Turk Telekom profiliyle baslatir. Cift tikla; yonetici izni ister.
 rem Servis kuruluysa (servis-kur.cmd) servisi baslatir ve pencere kendiliginden kapanir.
 rem Servis yoksa bu pencere acik kaldikca calisir. Durdurmak: Ctrl+C, pencereyi kapatmak ya da durdur.cmd.
 rem Kapaninca DNS kendiliginden eski haline doner.
@@ -10,11 +10,11 @@ if errorlevel 1 (
     exit /b
 )
 cd /d "%~dp0"
-title dpitool
+title yolacdpi
 
 sc query SplitCordDpiService 2>nul | find "RUNNING" >nul
 if not errorlevel 1 (
-    echo SplitCord servisi calisiyor; dpitool ile ayni anda calisamaz.
+    echo SplitCord servisi calisiyor; yolacdpi ile ayni anda calisamaz.
     choice /c EH /m "SplitCord servisini simdilik durdurayim mi (geri acmak icin: sc start SplitCordDpiService)"
     if errorlevel 2 exit /b
     sc stop SplitCordDpiService >nul
@@ -23,11 +23,11 @@ if not errorlevel 1 (
 
 sc query yolacDpi >nul 2>&1
 if errorlevel 1 goto console
-app\dpitool.exe service start --yes
+app\yolacdpi.exe service start --yes
 timeout /t 6
 exit /b
 
 :console
-"src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe" run --profile turktelekom --yes %*
+"src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe" run --profile turktelekom --yes %*
 echo.
 pause

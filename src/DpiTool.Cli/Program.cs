@@ -8,6 +8,7 @@ using DpiTool.Probe;
 
 const string SvcName = "yolacDpi";
 const string LegacySvcName = "dpitool"; // eski sürümlerin servis adı (kurtarma ve çakışma denetimi için)
+string[] ExeNames = ["yolacdpi", "dpitool"]; // güncel ve eski exe adları (kurtarmada süreç kapatmak için)
 var a = new Args(args);
 if (a.Command != "service-run") Console.OutputEncoding = Encoding.UTF8;
 AppPaths paths;
@@ -48,7 +49,7 @@ catch (Exception ex)
 int Help()
 {
     Console.WriteLine("""
-        dpitool — yerel şifreli DNS (DoH) ve bağlantı iyileştirme aracı (zapret winws + DoH yönlendirici)
+        yolacdpi — yerel şifreli DNS (DoH) ve bağlantı iyileştirme aracı (zapret winws + DoH yönlendirici)
 
         Sistemi DEĞİŞTİRMEYEN komutlar:
           status                         motor, çakışma, profil ve DNS durumu
@@ -166,7 +167,7 @@ async Task<int> RunCmd()
     if (dnsMode is not ("local" or "windows" or "none")) throw new ArgumentException("--dns local|windows|none");
     var dns = new DnsManager(paths);
     if (dnsMode != "none" && dns.HasBackup)
-        throw new InvalidOperationException($"Önceki bir oturumdan DNS yedeği kalmış ({dns.BackupFile}); DNS hâlâ değiştirilmiş olabilir. Önce: dpitool dns revert --yes");
+        throw new InvalidOperationException($"Önceki bir oturumdan DNS yedeği kalmış ({dns.BackupFile}); DNS hâlâ değiştirilmiş olabilir. Önce: yolacdpi dns revert --yes");
 
     // Tek geri alma yolu (session.Cleanup): Ctrl+C, pencere kapatma, oturum kapanışı, hata — hepsi buraya gelir.
     using var session = new RunSession(paths, eng, sel, profile, dnsMode, Console.WriteLine);
@@ -176,7 +177,7 @@ async Task<int> RunCmd()
     using var onTerm = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, _ => session.Cleanup());
     var done = new TaskCompletionSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.TrySetResult(); };
-    // `dpitool stop` başka bir pencereden bu dosyayı oluşturur → düzgün kapanış (DNS geri alınır).
+    // `yolacdpi stop` başka bir pencereden bu dosyayı oluşturur → düzgün kapanış (DNS geri alınır).
     var stopFile = Path.Combine(paths.State, "stop-request");
     var pidFile = Path.Combine(paths.State, "run.pid");
     Directory.CreateDirectory(paths.State);
@@ -197,7 +198,7 @@ async Task<int> RunCmd()
         Console.WriteLine($"Çalışıyor: {session.Describe()}");
         Console.WriteLine($"Log: {logFile}\nDurdurmak için Ctrl+C. Pencereyi kapatmak da durdurur ve DNS'i geri alır.");
         while (!done.Task.IsCompleted && session.EngineRunning && !File.Exists(stopFile)) await Task.WhenAny(done.Task, Task.Delay(1000));
-        if (File.Exists(stopFile)) Console.WriteLine("Durdurma isteği alındı (dpitool stop).");
+        if (File.Exists(stopFile)) Console.WriteLine("Durdurma isteği alındı (yolacdpi stop).");
         else if (!session.EngineRunning) Console.Error.WriteLine($"winws beklenmedik şekilde kapandı (çıkış kodu {session.EngineExitCode}).");
     }
     finally
@@ -220,15 +221,15 @@ async Task<int> StopCmd()
         return 0;
     }
     var pidFile = Path.Combine(paths.State, "run.pid");
-    if (!File.Exists(pidFile) || !int.TryParse(File.ReadAllText(pidFile), out var pid)) { Console.WriteLine("Çalışan bir dpitool run yok."); return 0; }
+    if (!File.Exists(pidFile) || !int.TryParse(File.ReadAllText(pidFile), out var pid)) { Console.WriteLine("Çalışan bir yolacdpi run yok."); return 0; }
     System.Diagnostics.Process proc;
     try { proc = System.Diagnostics.Process.GetProcessById(pid); }
-    catch { Console.WriteLine("Çalışan bir dpitool run yok (eski pid dosyası silindi)."); File.Delete(pidFile); return 0; }
+    catch { Console.WriteLine("Çalışan bir yolacdpi run yok (eski pid dosyası silindi)."); File.Delete(pidFile); return 0; }
     File.WriteAllText(Path.Combine(paths.State, "stop-request"), DateTime.Now.ToString("s"));
     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(a.Int("--timeout", 20)));
     try { await proc.WaitForExitAsync(cts.Token); }
-    catch (OperationCanceledException) { Console.Error.WriteLine($"dpitool run (PID {pid}) zamanında kapanmadı."); return 1; }
-    Console.WriteLine($"dpitool run (PID {pid}) durdu.");
+    catch (OperationCanceledException) { Console.Error.WriteLine($"yolacdpi run (PID {pid}) zamanında kapanmadı."); return 1; }
+    Console.WriteLine($"yolacdpi run (PID {pid}) durdu.");
     return 0;
 }
 
@@ -277,7 +278,7 @@ int DnsCmd()
             var p = LoadProfile();
             if (p.DnsServers.Count == 0) throw new InvalidOperationException($"{p.Id} profilinde DNS sunucusu yok.");
             dns.Apply(p.DnsServers);
-            Console.WriteLine($"Uygulandı. Yedek: {dns.BackupFile}\nGeri almak için: dpitool dns revert --yes");
+            Console.WriteLine($"Uygulandı. Yedek: {dns.BackupFile}\nGeri almak için: yolacdpi dns revert --yes");
             PrintDns(dns.Snapshot());
             return 0;
         }
@@ -296,7 +297,7 @@ int DnsCmd()
 // ---------------------------------------------------------------------------------------- servis
 
 string AppDir() => Path.Combine(paths.Root, "app");
-string ServiceExe() => Path.Combine(AppDir(), "dpitool.exe");
+string ServiceExe() => Path.Combine(AppDir(), "yolacdpi.exe");
 
 int ServiceCmd()
 {
@@ -316,9 +317,9 @@ int ServiceCmd()
         case "install":
         {
             RequireYesAdmin("service install");
-            if (state != null) throw new InvalidOperationException($"yolacDpi servisi zaten kurulu ({state}). Yeni derleme için: dpitool service update --yes");
+            if (state != null) throw new InvalidOperationException($"yolacDpi servisi zaten kurulu ({state}). Yeni derleme için: yolacdpi service update --yes");
             var c = Conflicts.Detect();
-            if (c.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı ya da açık bir 'dpitool run' penceresi var ({string.Join(", ", c)}). Önce onu kapatın (durdur.cmd).");
+            if (c.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı ya da açık bir 'yolacdpi run' penceresi var ({string.Join(", ", c)}). Önce onu kapatın (durdur.cmd).");
             var (_, _, profile) = Prepare(); // profil ve stratejiler geçerli mi — kurmadan önce
             CopyApp();
             var steps = InstallPlan(profile.Id);
@@ -329,13 +330,13 @@ int ServiceCmd()
                 if (r.Code != 0) throw new InvalidOperationException($"sc.exe {s[0]} başarısız ({r.Code}): {r.Output.Trim()}");
             }
             Console.WriteLine($"Kuruldu: {SvcName} (otomatik başlangıç). Exe: {ServiceExe()}");
-            Console.WriteLine("Geri almak için: dpitool service uninstall --yes  (ya da kurtar.cmd)");
+            Console.WriteLine("Geri almak için: yolacdpi service uninstall --yes  (ya da kurtar.cmd)");
             if (!a.Has("--no-start")) StartService();
             return 0;
         }
         case "start":
             RequireYesAdmin("service start");
-            if (state == null) throw new InvalidOperationException("yolacDpi servisi kurulu değil (dpitool service install --profile ID --yes).");
+            if (state == null) throw new InvalidOperationException("yolacDpi servisi kurulu değil (yolacdpi service install --profile ID --yes).");
             var conf = Conflicts.Detect().Where(x => !x.Contains(SvcName)).ToList();
             if (conf.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı çalışıyor ({string.Join(", ", conf)}); servis başlatılmadı.");
             StartService();
@@ -378,7 +379,7 @@ int ServiceCmd()
 List<string[]> InstallPlan(string profileId) =>
 [
     ["create", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile {profileId}", "start=", "auto", "DisplayName=", "yolacDpi"],
-    ["description", SvcName, $"zapret winws + yerel DoH DNS yönlendirici (profil {profileId}). Durunca DNS eski haline döner. Kaldırma: dpitool service uninstall --yes"],
+    ["description", SvcName, $"zapret winws + yerel DoH DNS yönlendirici (profil {profileId}). Durunca DNS eski haline döner. Kaldırma: yolacdpi service uninstall --yes"],
     // Çökme (süreç durum bildirmeden kapanırsa) → 5 sn, 30 sn, sonra her seferinde 60 sn sonra yeniden başlat; sayaç 1 günde sıfırlanır.
     // Yapılandırma/çakışma hatasında servis hata koduyla "durdu" der; bu kurtarma eylemini TETİKLEMEZ (sonsuz döngü olmaz).
     ["failure", SvcName, "reset=", "86400", "actions=", "restart/5000/restart/30000/restart/60000"],
@@ -405,7 +406,7 @@ void StartService()
         throw new InvalidOperationException($"sc.exe start başarısız ({r.Code}): {r.Output.Trim()}");
     var st = WaitService(s => s is "RUNNING" or "STOPPED", TimeSpan.FromSeconds(30));
     if (st != "RUNNING") throw new InvalidOperationException($"Servis başlamadı (durum {st}). Log: {Path.Combine(paths.State, "logs")}\\service-*.log");
-    Console.WriteLine("Servis çalışıyor. DNS, DoH sunucularına ulaşılınca birkaç saniye içinde 127.0.0.1'e çevrilir (dpitool status).");
+    Console.WriteLine("Servis çalışıyor. DNS, DoH sunucularına ulaşılınca birkaç saniye içinde 127.0.0.1'e çevrilir (yolacdpi status).");
 }
 
 void StopService(TimeSpan timeout)
@@ -524,7 +525,7 @@ int RecoverCmd()
     var steps = new List<(string Text, Action Act)>();
     var dns = new DnsManager(paths);
 
-    // Güncel servis adı + eski sürümlerin adı ("dpitool").
+    // Güncel servis adı + eski sürümlerin adı ("yolacdpi").
     foreach (var name in new[] { SvcName, LegacySvcName })
     {
         if (Conflicts.ServiceState(name) == null) continue;
@@ -542,10 +543,10 @@ int RecoverCmd()
     }
 
     var me = Environment.ProcessId;
-    foreach (var p in Process.GetProcessesByName("dpitool").Where(p => p.Id != me))
+    foreach (var p in ExeNames.SelectMany(Process.GetProcessesByName).Where(p => p.Id != me))
     {
         var pid = p.Id;
-        steps.Add(($"dpitool sürecini kapat (PID {pid})", () => KillPid(pid)));
+        steps.Add(($"yolacdpi sürecini kapat (PID {pid})", () => KillPid(pid)));
     }
     foreach (var p in Process.GetProcessesByName("winws"))
     {
@@ -602,13 +603,13 @@ int RecoverCmd()
     }
     if (!apply)
     {
-        Console.WriteLine("\nUygulamak için (yönetici): dpitool recover --yes   [--splitcord-auto]   — ya da kurtar.cmd");
+        Console.WriteLine("\nUygulamak için (yönetici): yolacdpi recover --yes   [--splitcord-auto]   — ya da kurtar.cmd");
         return 0;
     }
     Console.WriteLine();
     Console.WriteLine($"yolacDpi servisi: {Conflicts.ServiceState(SvcName) ?? "kurulu değil"}");
-    var left = Process.GetProcessesByName("dpitool").Where(p => p.Id != me).Select(p => p.Id).ToList();
-    Console.WriteLine($"Kalan dpitool süreçleri: {(left.Count == 0 ? "yok" : string.Join(", ", left))}");
+    var left = ExeNames.SelectMany(Process.GetProcessesByName).Where(p => p.Id != me).Select(p => p.Id).ToList();
+    Console.WriteLine($"Kalan yolacdpi süreçleri: {(left.Count == 0 ? "yok" : string.Join(", ", left))}");
     var conf2 = Conflicts.Detect();
     Console.WriteLine($"Açık WinDivert kullanıcıları: {(conf2.Count == 0 ? "yok" : string.Join(", ", conf2))}");
     PrintDns(dns.Snapshot());

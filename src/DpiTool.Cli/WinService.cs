@@ -63,7 +63,7 @@ static class WinService
         {
             var e = Marshal.GetLastWin32Error();
             Console.Error.WriteLine(e == ERROR_FAILED_SERVICE_CONTROLLER_CONNECT
-                ? "service-run yalnızca Windows servisi olarak çalışır. Başlatmak için: dpitool service start --yes"
+                ? "service-run yalnızca Windows servisi olarak çalışır. Başlatmak için: yolacdpi service start --yes"
                 : $"Servis başlatılamadı (Win32 hata {e}).");
             return 1;
         }

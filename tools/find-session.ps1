@@ -1,11 +1,11 @@
 ﻿#Requires -RunAsAdministrator
-# Strateji bulucu oturumu: SplitCord servisini GEÇİCİ durdurur → dpitool find → servisi eski haline döndürür.
+# Strateji bulucu oturumu: SplitCord servisini GEÇİCİ durdurur → yolacdpi find → servisi eski haline döndürür.
 # Hiçbir şeyi silmez/kaldırmaz. Servis, betik hata verse ya da Ctrl+C ile kesilse bile 'finally' içinde geri başlatılır.
 # Pencere X ile kapatılırsa 'finally' çalışmayabilir → elle geri alma: tools\splitcord-resume.ps1  (veya: sc.exe start SplitCordDpiService)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $log = Join-Path $root 'results\splitcord-service.log'
-$exe = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe'
+$exe = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe'
 $svc = 'SplitCordDpiService'
 New-Item -ItemType Directory -Force (Join-Path $root 'results\find') | Out-Null
 Start-Transcript -Path (Join-Path $root "results\find\$(Get-Date -Format yyyyMMdd-HHmmss)-session.txt") | Out-Null
@@ -40,10 +40,10 @@ try {
     if ($left) { throw "Hâlâ çalışan DPI süreçleri var: $(($left | ForEach-Object { "$($_.Name)($($_.Id))" }) -join ', '). Oturum iptal." }
 
     # 3) Strateji bulucu (winws'i aday aday başlatır/durdurur; bitince hiçbir winws bırakmaz).
-    Log "dpitool find başlıyor"
+    Log "yolacdpi find başlıyor"
     & $exe find --yes
     $code = $LASTEXITCODE
-    Log "dpitool find bitti (çıkış kodu $code)"
+    Log "yolacdpi find bitti (çıkış kodu $code)"
 }
 finally {
     # 4) Eski hale dön.

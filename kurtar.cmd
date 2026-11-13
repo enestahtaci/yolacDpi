@@ -1,7 +1,7 @@
 @echo off
 rem KURTARMA: bu aracin yaptigi her seyi geri alir (servis, surecler, DNS, durum dosyalari).
 rem Once ne yapacagini gosterir, onay ister. SplitCord'a dokunmaz (istersen yalnizca baslangic turunu Otomatik yapar).
-rem dpitool.exe calismazsa bile Windows'un kendi komutlariyla servisi siler ve DNS'i otomatige (DHCP) dondurur.
+rem yolacdpi.exe calismazsa bile Windows'un kendi komutlariyla servisi siler ve DNS'i otomatige (DHCP) dondurur.
 chcp 65001 >nul
 net session >nul 2>&1
 if errorlevel 1 (
@@ -9,10 +9,10 @@ if errorlevel 1 (
     exit /b
 )
 cd /d "%~dp0"
-title dpitool kurtarma
+title yolacdpi kurtarma
 
-set "EXE=app\dpitool.exe"
-if not exist "%EXE%" set "EXE=src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe"
+set "EXE=app\yolacdpi.exe"
+if not exist "%EXE%" set "EXE=src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe"
 if not exist "%EXE%" goto fallback
 
 "%EXE%" recover
@@ -35,7 +35,7 @@ goto end
 
 :fallback
 echo.
-echo dpitool.exe calistirilamadi; Windows komutlariyla kurtariliyor:
+echo yolacdpi.exe calistirilamadi; Windows komutlariyla kurtariliyor:
 echo   sc stop/delete yolacDpi (ve eski adi dpitool)
 echo   DNS'i 127.0.0.1 ya da ::1 olan arayuzler otomatige (DHCP) donduruluyor
 choice /c EH /m "Devam edilsin mi"

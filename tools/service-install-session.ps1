@@ -1,15 +1,15 @@
 ﻿#Requires -RunAsAdministrator
-# dpitool servis kurulumu (tek UAC):
-#   1) açık 'dpitool run' penceresini düzgünce durdurur (DNS geri alınır)
+# yolacdpi servis kurulumu (tek UAC):
+#   1) açık 'yolacdpi run' penceresini düzgünce durdurur (DNS geri alınır)
 #   2) yeni kodu derler (bin\Release; çalışan exe kilitli olduğu için durdurmadan sonra)
 #   3) SplitCord servisi çalışıyorsa durdurur (başlangıç türü zaten El ile; silinmez)
-#   4) dpitool service install --profile turktelekom --yes  (app\ klasörüne kopyalar, servisi kurar, başlatır)
+#   4) yolacdpi service install --profile turktelekom --yes  (app\ klasörüne kopyalar, servisi kurar, başlatır)
 #   5) durumu kontrol eder
 # Geri alma: servis-kaldir.cmd  — bir sorun olursa: kurtar.cmd (her şeyi bu araçtan önceki haline döndürür)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$build = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\dpitool.exe'
-$app = Join-Path $root 'app\dpitool.exe'
+$build = Join-Path $root 'src\DpiTool.Cli\bin\Release\net10.0\yolacdpi.exe'
+$app = Join-Path $root 'app\yolacdpi.exe'
 $backup = Join-Path $root 'state\dns-backup.json'
 $log = Join-Path $root 'results\splitcord-service.log'
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
@@ -22,7 +22,7 @@ function Log($m) {
 try {
     # 1) Açık run penceresi
     if (Test-Path (Join-Path $root 'state\run.pid')) {
-        Log "açık dpitool run durduruluyor"
+        Log "açık yolacdpi run durduruluyor"
         & $build stop --timeout 30
     }
     if (Test-Path $backup) { throw "run durdu ama DNS yedeği hâlâ duruyor ($backup); kurulum yapılmadı. kurtar.cmd ile geri alın." }
@@ -43,7 +43,7 @@ try {
     }
 
     # 4) Kurulum
-    Log "dpitool service install"
+    Log "yolacdpi service install"
     & $build service install --profile turktelekom --yes
     if ($LASTEXITCODE -ne 0) { throw "service install başarısız ($LASTEXITCODE)" }
 
