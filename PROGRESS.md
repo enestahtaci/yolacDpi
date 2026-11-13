@@ -83,5 +83,10 @@ Karar: **b + c**: Windows yerleşik DoH (sistem geneli) + zapret winws v72.13 (y
 - 2026-11-13 · Servis adı `dpitool` → `yolacDpi` (kullanıcı isteği): eski servis `service uninstall` ile kaldırıldı (DNS geri döndü), yeni kod `yolacDpi` adıyla kuruldu (görünen ad da `yolacDpi`). `recover`/`kurtar.cmd` eski adı da tanır ve siler. Kayıt: `results/*-service-rename.txt`.
 - 2026-11-13 · Exe adı `dpitool.exe` → `yolacdpi.exe` (kullanıcı isteği). Servis eski exe ile kaldırılıp `app\yolacdpi.exe` ile yeniden kuruldu; `app\` içindeki eski `dpitool.*` silindi. Komut adı artık `yolacdpi`; `recover` eski `dpitool` sürecini ve servisini de tanır. Kayıt: `results/*-exe-rename.txt`.
 - [x] 12. Tek tıkla kurulum yazıldı (DECISIONS K20): `yolacdpi setup --yes [--full] [--no-install]`, `yolacdpi diagnose --report`, `kurulum.cmd`. `StrategyFinder`'a `EarlyStop` ve seçmeli arama eklendi. `baslat.cmd`/`servis-kur.cmd` artık `auto` profilini tercih ediyor. Derleme 0/0. Değiştirmeyen denemeler: `--yes`'siz `setup` reddediyor; `diagnose` TT raporlarında doğru teşhis veriyor.
-- [ ] 13. ⚠ `kurulum.cmd`'yi bu bilgisayarda uçtan uca denemek (servis geçici durur, ölçüm + arama + yeniden kurulum; onay bekliyor).
+- [x] 13. `setup --yes` uçtan uca denendi (kullanıcı onayıyla, 2026-11-13 11:20–11:27, ~7 dk, kayıt `results/setup/20261113-112020-*`).
+  - Teşhis: DNS (sinkhole 195.175.254.2) + SNI + QUIC engeli, IP engeli yok.
+  - Arama dört TLS adayında durdu: split-1, split-sni ve disorder-sni 24/84, fake-md5sig 84/84 kusursuz. Seçilen QUIC qfake-6 (12/21), diğer adaylarla eşit.
+  - Profil `auto`: dns=local, tls=fake-md5sig, quic=qfake-6. Bu, 8 Kasım'daki elle bulunan sonuçla aynı.
+  - Servis `--profile auto`'ya çevrildi ve başladı. Doğrulama: hedefler önce 3/11 → sonra 11/11.
+  - Yan bulgu: imgur.com artık TT'de engelsiz. wattpad.com ve pastebin.com listelerde olmadığı için engelli kalıyor (beklenen).
 
