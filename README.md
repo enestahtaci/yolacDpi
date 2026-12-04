@@ -1,5 +1,7 @@
 # yolacDpi
 
+> **Kurulum uyarısı — v0.1.0:** Otomatik indirilen zapret arşivi, yerel testte Microsoft Defender tarafından `Trojan:Win32/Suschil!rfn` olarak karantinaya alındı. Tespitin yanlış pozitif olduğu doğrulanmadı. Sorun çözülene kadar bu sürümün yeni kurulumlarda kullanılmasını önermiyoruz. Güvenlik korumasını kapatmayın veya bu uyarıyı aşmak için istisna eklemeyin. Kaynak kod ve inceleme bilgileri erişime açık kalıyor.
+
 **Windows için yerel şifreli DNS (DoH) ve bağlantı iyileştirme aracı.** Deneysel sürüm.
 
 İnternet sağlayıcı kaynaklı DNS ve paket incelemesi (DPI) sorunları yüzünden açılmayan ya da yavaş açılan bağlantıları, yalnızca kendi bilgisayarındaki trafiği düzenleyerek düzeltmeye çalışır. VPN değildir: uygulama trafiği bir VPN sunucusu üzerinden dolaşmaz.
