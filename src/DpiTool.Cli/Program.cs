@@ -5,6 +5,7 @@ using DpiTool.Config;
 using DpiTool.Dns;
 using DpiTool.Engine;
 using DpiTool.Probe;
+using DpiTool.Installation;
 
 const string SvcName = "yolacDpi";
 const string LegacySvcName = "dpitool"; // eski sürümlerin servis adı (kurtarma ve çakışma denetimi için)
@@ -45,6 +46,14 @@ catch (Exception ex)
     Console.Error.WriteLine($"HATA: {ex.Message}");
     return 1;
 }
+finally
+{
+    if (a.Has("--pause") && !Console.IsInputRedirected)
+    {
+        Console.WriteLine("Kapatmak için bir tuşa basın.");
+        Console.ReadKey(true);
+    }
+}
 
 // ---------------------------------------------------------------------------------------- komutlar
 
@@ -69,7 +78,7 @@ int Help()
                                          bağlantıyı ölçer, engel türünü bulur, yalnızca gereken stratejileri dener,
                                          config/profiles/auto.json'u yazar, servisi kurar ve önce/sonra ölçer.
                                          --full: ilk kusursuz adayda durmaz, hepsini dener
-                                         --no-install: profili yazar, servise dokunmaz
+                                         --no-install: aday profili ayrı yazar; ölçüm sonrası eski servisi geri başlatır
 
         Sistemi DEĞİŞTİREN komutlar (yönetici + --yes gerekir):
           find  [--yes]                  aday stratejileri dener (winws'i tek tek başlatır/durdurur)
@@ -138,6 +147,7 @@ async Task<int> ProbeCmd()
 int ArgsCmd()
 {
     var (eng, sel, _) = Prepare();
+    if (!sel.HasEngine) { Console.WriteLine("Paket motoru kullanılmayacak (yalnız DNS / bekleme modu)."); return 0; }
     Console.WriteLine($"\"{eng.ExePath}\" " + string.Join(' ', eng.BuildArgs(sel).Select(x => x.Contains(' ') ? $"\"{x}\"" : x)));
     return 0;
 }
@@ -347,6 +357,7 @@ int ServiceCmd()
         case "start":
             RequireYesAdmin("service start");
             if (state == null) throw new InvalidOperationException("yolacDpi servisi kurulu değil (yolacdpi service install --profile ID --yes).");
+            if (state == "RUNNING") { Console.WriteLine("Servis zaten çalışıyor."); return 0; }
             var conf = Conflicts.Detect().Where(x => !x.Contains(SvcName)).ToList();
             if (conf.Count > 0) throw new InvalidOperationException($"Başka bir DPI aracı çalışıyor ({string.Join(", ", conf)}); servis başlatılmadı.");
             StartService();
@@ -473,7 +484,7 @@ int ServiceRun()
             catch (Exception ex) { Log($"HATA (yapılandırma): {ex.Message}"); return 2; }
             var conf = Conflicts.Detect();
             if (conf.Count > 0) { Log($"HATA: başka bir DPI aracı çalışıyor ({string.Join(", ", conf)}); servis başlamadı."); return 3; }
-            var bad = eng.VerifyBinaries();
+            var bad = sel.HasEngine ? eng.VerifyBinaries() : [];
             if (bad.Count > 0) { Log($"HATA: motor ikilileri doğrulanamadı: {string.Join("; ", bad)}"); return 4; }
             var dnsMode = profile.DnsMode ?? "local";
 
@@ -486,6 +497,7 @@ int ServiceRun()
             }
 
             session = new RunSession(paths, eng, sel, profile, dnsMode, Log);
+            File.Delete(Path.Combine(paths.State, "service-ready"));
             if (!await session.StartEngineAsync()) return 5; // winws hemen kapandı: büyük olasılıkla yapılandırma; yeniden deneme yok
             session.StartForwarder();
             ctx.ReportRunning();
@@ -499,7 +511,12 @@ int ServiceRun()
                 if (i % 12 == 0) Log($"DoH sunucularına henüz ulaşılamıyor ({detail}); 5 sn sonra yeniden denenecek. Sistem DNS'i değiştirilmedi.");
                 try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { }
             }
-            if (!ct.IsCancellationRequested) { session.ApplyDns(); Log("sistem DNS'i yerel yönlendiriciye çevrildi"); }
+            if (!ct.IsCancellationRequested)
+            {
+                session.ApplyDns();
+                File.WriteAllText(Path.Combine(paths.State, "service-ready"), Environment.ProcessId.ToString());
+                Log($"servis hazır (dns={dnsMode})");
+            }
 
             while (!ct.IsCancellationRequested && session.EngineRunning)
                 try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { }
@@ -515,7 +532,8 @@ int ServiceRun()
         }
         finally
         {
-            session?.Cleanup();
+            try { File.Delete(Path.Combine(paths.State, "service-ready")); }
+            finally { session?.Cleanup(); }
             Log("servis durdu");
         }
     });
@@ -531,9 +549,10 @@ int ServiceRun()
 async Task<int> SetupCmd()
 {
     RequireYesAdmin("setup");
+    using var setupLock = new FileStream(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "yolacDpi-setup.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     var outDir = Path.Combine(paths.Results, "setup");
     Directory.CreateDirectory(outDir);
-    var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+    var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
     using var logw = new StreamWriter(Path.Combine(outDir, $"{stamp}-setup.log")) { AutoFlush = true };
     void Log(string x) { Console.WriteLine(x); lock (logw) logw.WriteLine(x); }
     void Step(string x) { Log(""); Log("=== " + x); }
@@ -544,7 +563,9 @@ async Task<int> SetupCmd()
     var svcState = Conflicts.ServiceState(SvcName);
     bool wasRunning = svcState is "RUNNING" or "START_PENDING";
     string? oldBinPath = svcState == null ? null : ServiceBinPath();
-    bool committed = false; // yeni ayar uygulandı mı (uygulanmadıysa finally eski hale döndürür)
+    var oldStartMode = svcState == null ? "auto" : ServiceStartMode();
+    bool committed = false, serviceTouched = false;
+    FileSnapshot? snapshot = null;
 
     try
     {
@@ -559,13 +580,17 @@ async Task<int> SetupCmd()
         var eng = LoadEngine();
         var bad = eng.VerifyBinaries();
         if (bad.Count > 0) throw new InvalidOperationException("Motor dosyaları doğrulanamadı: " + string.Join("; ", bad) + ". README'deki kurulum adımlarına bakın.");
-        var domains = ProbeRunner.LoadDomains(a.Get("--domains") ?? Path.Combine(paths.Config, "domains.txt"));
+        var domains = ProbeRunner.LoadDomains(a.Get("--domains") ?? Path.Combine(paths.Config, "domains.txt"))
+            .Where(d => d.Group is "target" or "control").ToList();
+        if (!domains.Any(d => d.Group == "target") || !domains.Any(d => d.Group == "control"))
+            throw new InvalidDataException("Kurulum ölçümünde hedef ve kontrol alan adları gerekli.");
         bool quicOk = System.Net.Quic.QuicConnection.IsSupported;
 
         // ---------------------------------------------------------------- 1) teşhis
         Step("1/5 Teşhis: bağlantı hiçbir araç olmadan ölçülüyor (~1 dk)");
         var before = await ProbeRunner.RunAsync(domains, new ProbeOptions { Trials = 3, Parallel = 4, Timeout = TimeSpan.FromSeconds(5), Quic = quicOk, CheckDns = true }, "setup-once", Log, stun: false);
         ProbeRunner.Save(before, outDir);
+        cts.Token.ThrowIfCancellationRequested();
         Log("");
         ProbeRunner.PrintTable(before, Log);
         var d = Diagnose(before);
@@ -578,8 +603,7 @@ async Task<int> SetupCmd()
             Log($"UYARI: {string.Join(", ", d.Ip)} IP adresinden engelli görünüyor. Bu yöntem IP engelini aşamaz; bu adlar düzelmeyebilir.");
         if (!d.Dns && !d.Sni && !d.Quic)
         {
-            Log("Bu bağlantıda DNS ya da paket incelemesi engeli bulunamadı; kuruluma gerek yok.");
-            return 0;
+            Log("Engel bulunamadı. Servis ağ ayarlarını değiştirmeden bekleme modunda kurulacak.");
         }
         if (d.Dns && !d.DohCloudflare && !d.DohGoogle)
             Log("UYARI: Şifreli DNS (DoH) sunucularına ulaşılamıyor; DNS engeli bu araçla düzeltilemeyecek.");
@@ -600,7 +624,8 @@ async Task<int> SetupCmd()
                 Log("UYARI: Hiçbir strateji site adına göre kesmeyi aşamadı; yalnızca DNS düzeltmesi uygulanacak.");
             }
         }
-        else Step("2/5 Strateji arama gerekmiyor (yalnızca DNS engeli var)");
+        else Step("2/5 Paket stratejisi arama gerekmiyor");
+        cts.Token.ThrowIfCancellationRequested();
 
         // ---------------------------------------------------------------- 3) profil
         Step("3/5 Profil yazılıyor");
@@ -619,21 +644,26 @@ async Task<int> SetupCmd()
             Tls = tls?.Id,
             Quic = quic?.Id,
         };
-        if (profile.Tls == null && profile.Quic == null && profile.DnsMode == "none")
+        if ((d.Dns || d.Sni || d.Quic) && profile.Tls == null && profile.Quic == null && profile.DnsMode == "none")
             throw new InvalidOperationException("Uygulanabilecek bir düzeltme bulunamadı (ne strateji ne DoH).");
         var profFile = Path.Combine(paths.Profiles, "auto.json");
-        if (File.Exists(profFile)) File.Copy(profFile, profFile + ".bak", overwrite: true);
+        if (a.Has("--no-install"))
+        {
+            JsonCfg.Save(Path.Combine(paths.Profiles, "auto-candidate.json"), profile);
+            Log("Aday profil auto-candidate.json'a yazıldı. Önceki servis ve etkin profil korunuyor.");
+            return 0;
+        }
+        snapshot = new FileSnapshot(paths.Root, Path.Combine(outDir, stamp + "-rollback"));
+        snapshot.CaptureFile("config/profiles/auto.json");
+        if (!Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\').Equals(Path.GetFullPath(AppDir()).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            snapshot.CaptureTree("app");
         JsonCfg.Save(profFile, profile);
         Log($"{profFile}: dns={profile.DnsMode} tls={profile.Tls ?? "-"} quic={profile.Quic ?? "-"}");
 
-        if (a.Has("--no-install"))
-        {
-            Log("--no-install: servise dokunulmadı. Denemek için: yolacdpi run --profile auto --yes");
-            return 0;
-        }
-
         // ---------------------------------------------------------------- 4) servis
         Step("4/5 Servis kuruluyor (yolacDpi, profil auto)");
+        cts.Token.ThrowIfCancellationRequested();
+        serviceTouched = true;
         if (svcState == null)
         {
             var conf2 = Conflicts.Detect();
@@ -651,20 +681,24 @@ async Task<int> SetupCmd()
             var r = Sc("config", SvcName, "binPath=", $"\"{ServiceExe()}\" service-run --profile auto", "start=", "auto");
             if (r.Code != 0) throw new InvalidOperationException($"sc.exe config başarısız ({r.Code}): {r.Output.Trim()}");
         }
+        File.Delete(Path.Combine(paths.State, "service-ready"));
         StartService();
-        committed = true;
 
         // ---------------------------------------------------------------- 5) doğrulama
         Step("5/5 Doğrulama: aynı ölçüm servis çalışırken tekrarlanıyor");
-        if (profile.DnsMode == "local")
         {
             var sw = Stopwatch.StartNew();
-            while (!dns.HasBackup && sw.Elapsed < TimeSpan.FromSeconds(40)) await Task.Delay(1000);
-            if (!dns.HasBackup) Log("UYARI: servis 40 sn içinde DNS'i değiştirmedi; servis logu: state\\logs\\service-*.log");
-            await Task.Delay(2000);
+            var ready = Path.Combine(paths.State, "service-ready");
+            while (!File.Exists(ready) && sw.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                if (Conflicts.ServiceState(SvcName) != "RUNNING") throw new InvalidOperationException("Servis hazır olmadan durdu.");
+                await Task.Delay(1000, cts.Token);
+            }
+            if (!File.Exists(ready)) throw new TimeoutException("Servis 60 saniye içinde DNS hazırlığını tamamlayamadı.");
         }
         var after = await ProbeRunner.RunAsync(domains, new ProbeOptions { Trials = 2, Parallel = 4, Timeout = TimeSpan.FromSeconds(5), Quic = quicOk, CheckDns = true }, "setup-sonra", _ => { }, stun: false);
         ProbeRunner.Save(after, outDir);
+        cts.Token.ThrowIfCancellationRequested();
         ProbeRunner.PrintTable(after, Log);
         // Özet yalnızca "target" grubuna bakar: "blocked" örnekler (wattpad vb.) teşhis içindir, listelerde yoksa düzelmeleri beklenmez.
         int okBefore = before.Results.Count(r => r.Group == "target" && r.Verdict == "sorunsuz");
@@ -672,21 +706,40 @@ async Task<int> SetupCmd()
         int total = before.Results.Count(r => r.Group == "target");
         Log("");
         Log($"Sorunsuz açılan hedef: önce {okBefore}/{total} → sonra {okAfter}/{total}");
-        Log(okAfter == total ? "Kurulum tamam. Servis bilgisayar açılınca kendiliğinden başlar." :
-            "Kurulum yapıldı ama bazı adlar hâlâ sorunlu (tabloya bakın). 'yolacdpi setup --yes --full' tüm adayları dener; geri almak için kurtar.cmd.");
-        return okAfter > okBefore || okAfter == total ? 0 : 3;
+        if (!SetupVerification.Passed(domains, after) || Conflicts.ServiceState(SvcName) != "RUNNING")
+            throw new InvalidOperationException("Son doğrulama başarısız. Hedefler ve kontrol siteleri birlikte geçmeli; önceki ayarlar geri yükleniyor.");
+        profile.Verified = DateTimeOffset.Now.ToString("O");
+        JsonCfg.Save(profFile, profile);
+        committed = true;
+        Log("Kurulum ve doğrulama tamam. Servis bilgisayar açılınca kendiliğinden başlar.");
+        return 0;
     }
     finally
     {
-        if (!committed && wasRunning)
+        if (!committed)
         {
             try
             {
-                if (oldBinPath != null && ServiceBinPath() != oldBinPath) Sc("config", SvcName, "binPath=", oldBinPath);
-                Log("Kurulum tamamlanmadı; yolacDpi servisi eski ayarıyla yeniden başlatılıyor.");
-                StartService();
+                if (serviceTouched)
+                {
+                    StopService(TimeSpan.FromSeconds(40));
+                    var remainingDns = new DnsManager(paths);
+                    if (remainingDns.HasBackup) remainingDns.Revert();
+                }
+                snapshot?.Restore();
+                if (serviceTouched)
+                {
+                    var restore = oldBinPath == null ? Sc("delete", SvcName) :
+                        Sc("config", SvcName, "binPath=", oldBinPath, "start=", oldStartMode);
+                    if (restore.Code != 0 && !restore.Output.Contains("1060")) throw new InvalidOperationException(restore.Output);
+                }
+                if (wasRunning)
+                {
+                    Log("Önceki servis, uygulama ve profil geri yükleniyor.");
+                    StartService();
+                }
             }
-            catch (Exception ex) { Log($"Eski servis yeniden başlatılamadı: {ex.Message}. kurtar.cmd ile her şey geri alınabilir."); }
+            catch (Exception ex) { Log($"GERİ ALMA HATASI: {ex.Message}. Yedekler: {outDir}. kurtar.cmd ile DNS geri alınabilir."); throw; }
         }
     }
 }
@@ -703,7 +756,7 @@ int DiagnoseCmd()
     Console.WriteLine($"Kontrol siteleri bozuk: {d.ControlsBroken}  DoH Cloudflare: {d.DohCloudflare}  DoH Google: {d.DohGoogle}  Sinkhole: {string.Join(", ", rep.Sinkholes)}");
     Console.WriteLine("setup'ın yapacağı:");
     if (d.ControlsBroken) Console.WriteLine("  durur: genel bağlantı sorunu");
-    else if (!d.Dns && !d.Sni && !d.Quic) Console.WriteLine("  hiçbir şey: engel yok");
+    else if (!d.Dns && !d.Sni && !d.Quic) Console.WriteLine("  bekleme modunda servis: engel yok, ağ ayarları değişmez");
     else
     {
         Console.WriteLine($"  TLS strateji araması: {(d.Sni ? "evet" : "hayır")}, QUIC araması: {(d.Quic ? "evet (QUIC destekleniyorsa)" : "hayır")}");
@@ -719,9 +772,16 @@ string? ServiceBinPath()
     return line?[(line.IndexOf(':') + 1)..].Trim();
 }
 
+string ServiceStartMode()
+{
+    var output = Sc("qc", SvcName).Output;
+    var line = output.Split('\n').FirstOrDefault(l => l.Contains("START_TYPE")) ?? "";
+    return line.Contains("DISABLED") ? "disabled" : line.Contains("DEMAND_START") ? "demand" : "auto";
+}
+
 static SetupDiag Diagnose(ProbeReport rep)
 {
-    var targets = rep.Results.Where(r => r.Group != "control").ToList();
+    var targets = rep.Results.Where(r => r.Group == "target").ToList();
     var controls = rep.Results.Where(r => r.Group == "control").ToList();
     bool DohOk(string resolver) => rep.Results.Any(r => r.Dns.Any(x => x.Resolver == resolver && x.Ok));
     return new SetupDiag(
@@ -729,7 +789,7 @@ static SetupDiag Diagnose(ProbeReport rep)
         Sni: targets.Any(r => r.Verdict.Contains("SNI-DPI") || r.Verdict.Contains("kararsız (TLS")),
         Quic: targets.Any(r => r.Verdict.Contains("QUIC engeli")),
         Ip: targets.Where(r => r.Verdict.Contains("IP engeli")).Select(r => r.Domain).ToList(),
-        ControlsBroken: controls.Count > 0 && controls.All(r => r.TlsOk == 0),
+        ControlsBroken: controls.Count == 0 || controls.Any(r => r.TlsOk == 0 || r.HttpOk == 0),
         DohCloudflare: DohOk("doh-cloudflare"),
         DohGoogle: DohOk("doh-google"));
 }

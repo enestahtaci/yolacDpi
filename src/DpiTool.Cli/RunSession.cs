@@ -32,7 +32,7 @@ sealed class RunSession : IDisposable
         LogFile = Path.Combine(paths.State, "logs", $"winws-run-{DateTime.Now:yyyyMMdd}.log");
     }
 
-    public bool EngineRunning => _eng.IsRunning;
+    public bool EngineRunning => !_sel.HasEngine || _eng.IsRunning;
     public int? EngineExitCode => _eng.ExitCode;
     public string Describe() =>
         $"profil={_profile.Id} dns={DnsMode} tls={_sel.Tls?.Id ?? "-"} quic={_sel.Quic?.Id ?? "-"} voice={_sel.Voice?.Id ?? "-"}  winws PID {_eng.Pid}";
@@ -40,6 +40,7 @@ sealed class RunSession : IDisposable
     /// <summary>winws'i başlatır; hemen kapanırsa (geçersiz argüman, sürücü hatası) false.</summary>
     public async Task<bool> StartEngineAsync()
     {
+        if (!_sel.HasEngine) return true;
         _eng.Start(_sel, LogFile);
         if (await _eng.WaitReadyAsync(TimeSpan.FromSeconds(2))) return true;
         _log($"winws başlar başlamaz kapandı (çıkış kodu {_eng.ExitCode}). Log: {LogFile}");
@@ -64,9 +65,12 @@ sealed class RunSession : IDisposable
         lock (_gate)
         {
             if (_cleaned || DnsMode == "none") return;
-            if (DnsMode == "local") _dns.ApplyLocal(_profile.DnsServers);
-            else _dns.Apply(_profile.DnsServers);
-            _dnsChanged = true;
+            try
+            {
+                if (DnsMode == "local") _dns.ApplyLocal(_profile.DnsServers);
+                else _dns.Apply(_profile.DnsServers);
+            }
+            finally { _dnsChanged = _dns.HasBackup; } // also restore a partially applied script
         }
     }
 

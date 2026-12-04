@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>yolacDpi-Setup</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <PayloadPath Condition="'$(PayloadPath)' == ''">../../artifacts/payload.zip</PayloadPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DpiTool.Core/DpiTool.Core.csproj" />
+    <EmbeddedResource Include="$(PayloadPath)" LogicalName="payload.zip" Condition="Exists('$(PayloadPath)')" />
+  </ItemGroup>
+  <Target Name="RequirePayload" BeforeTargets="Publish">
+    <Error Condition="!Exists('$(PayloadPath)')" Text="Önce tools/build-release.ps1 ile kurulum paketini hazırlayın." />
+  </Target>
+</Project>

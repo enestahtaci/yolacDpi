@@ -1,7 +1,7 @@
 # Üçüncü taraf bileşenler
 
 yolacDpi'nin kendi kodu MIT lisanslıdır (`LICENSE`). Aşağıdaki bileşenler başka projelere aittir.
-Bu depo **hiçbir üçüncü taraf ikili dosyası içermez**. Motor dosyaları kullanıcı tarafından resmi kaynaktan indirilir (bkz. `README.md`).
+Bu kaynak deposu **hiçbir üçüncü taraf ikili dosyası içermez**. Hazır kurulum .NET çalışma zamanını içerir; motor dosyalarını kurulum sırasında resmi kaynaktan indirir. Motor arşivi ve dört Windows ikilisi SHA256 ile doğrulanır. Motor, release EXE'sinin içine gömülmez.
 
 ## Depoda bulunan, üçüncü taraftan türetilmiş dosyalar
 
@@ -37,7 +37,7 @@ SOFTWARE.
 
 ## Çalışırken kullanılan, depoda bulunmayan bileşenler
 
-Aşağıdakiler `vendor/zapret-v72.13/` altına kullanıcı tarafından konur. yolacDpi bunları **ayrı süreç olarak çalıştırır**; kendi koduyla birlikte derlemez ve dağıtmaz. Hepsi zapret'in resmi Windows paketinde gelir.
+Aşağıdakiler hazır kurulum tarafından (veya kaynak kurulumunda kullanıcı tarafından) `vendor/zapret-v72.13/` altına indirilir. yolacDpi motoru **ayrı süreç olarak çalıştırır**; kendi koduyla birlikte derlemez. Hepsi zapret'in resmi Windows paketinde gelir; arşivdeki belgeler de korunur.
 
 | Bileşen | Ne için | Lisans | Kaynak |
 |---|---|---|---|

@@ -47,7 +47,7 @@ public sealed class StrategyFinder(AppPaths paths, WinwsEngine engine, StrategyC
                 ct.ThrowIfCancellationRequested();
                 var row = await TryAsync("tls", cand, new Selection(cand, null, null, hostlistFiles, targets), domains, quic: false);
                 rows.Add(row);
-                if (row.Started && row.TargetRate > 0 && (bestTlsRow == null || Better(row, bestTlsRow)))
+                if (row.Started && row.ControlFailures == 0 && row.TargetRate > 0 && (bestTlsRow == null || Better(row, bestTlsRow)))
                 { bestTls = cand; bestTlsRow = row; }
                 if (EarlyStop && Perfect(row)) { log($"   kusursuz sonuç; kalan TLS adayları denenmeyecek"); break; }
             }
@@ -94,7 +94,7 @@ public sealed class StrategyFinder(AppPaths paths, WinwsEngine engine, StrategyC
             Probe.Quic = quic;
             var rep = await ProbeRunner.RunAsync(domains, Probe, $"find-{kind}-{cand.Id}", _ => { }, stun: false);
             row.ReportFile = ProbeRunner.Save(rep, Path.Combine(paths.Results, "find"));
-            foreach (var r in rep.Results.Where(r => r.TestIp != null))
+            foreach (var r in rep.Results)
             {
                 if (r.Group == "control")
                     row.ControlFailures += (r.Trials - r.TlsOk) + (r.Trials - r.HttpOk);

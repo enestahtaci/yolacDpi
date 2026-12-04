@@ -7,7 +7,10 @@ using DpiTool.Config;
 namespace DpiTool.Engine;
 
 /// <summary>Hangi bileşenler hangi stratejiyle çalışacak.</summary>
-public sealed record Selection(Strategy? Tls, Strategy? Quic, Strategy? Voice, IReadOnlyList<string> HostlistFiles, IReadOnlyList<string> HostlistDomains);
+public sealed record Selection(Strategy? Tls, Strategy? Quic, Strategy? Voice, IReadOnlyList<string> HostlistFiles, IReadOnlyList<string> HostlistDomains)
+{
+    public bool HasEngine => Tls != null || Quic != null || Voice != null;
+}
 
 /// <summary>
 /// zapret winws'i bu aracın ALT SÜRECİ olarak çalıştırır. Süreç bir Job Object'e bağlanır:
@@ -66,7 +69,8 @@ public sealed class WinwsEngine : IDisposable
         return a;
     }
 
-    IEnumerable<string> Expand(string args) => SplitArgs(args.Replace("{fake}", _paths.Resolve(_cfg.FakeDir)));
+    // Split the template BEFORE expanding paths: Program Files contains spaces.
+    IEnumerable<string> Expand(string args) => SplitArgs(args).Select(x => x.Replace("{fake}", _paths.Resolve(_cfg.FakeDir)));
 
     static IEnumerable<string> SplitArgs(string s)
     {
