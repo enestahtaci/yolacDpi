@@ -3,9 +3,10 @@
 ## 2026-12-04 — v0.1.0 release hazırlığı
 - .NET dahil tek EXE kurulum; resmi motor indirme + SHA256, Program Files sürüm klasörü, varsayılan otomatik servis ve Başlat menüsü eklendi.
 - DNS-only / müdahalesiz servis, profil ve uygulama geri alma, Program Files argümanları, kontrol sitesi doğrulaması düzeltildi.
-- 16 regresyon testi ve paket açılma testi geçti; Windows CI eklendi.
+- 19 regresyon testi ve paket açılma testi geçti; Windows CI eklendi.
 - Mevcut servisle 11/11 Discord/Roblox hedefi başarılı. Yeni kurulumun gerçek motor indirme testi Defender tarafından engellendi; temiz servis kurulum testi tamamlanamadı. Güvenlik ayarlarına dokunulmadı.
 - Release kapsamı ve sınırlar: `docs/releases/v0.1.0.md`.
+- Paket ölçümünde Roblox'un ortak CDN IP'sinin yanlış sinkhole sayıldığı bulundu ve düzeltildi; üç regresyon testi eklendi. GitHub Actions, hesap faturalandırma kilidi nedeniyle başlamadı.
 
 Plan: yerel plan dosyası (depoda değil; onaylandı 2026-11-08).
 

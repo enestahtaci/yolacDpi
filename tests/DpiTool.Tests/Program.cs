@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Net;
 using DpiTool.Cli;
 using DpiTool.Config;
 using DpiTool.Engine;
@@ -109,6 +110,30 @@ try
         var report = Report(); report.Results.RemoveAt(0);
         Assert(!SetupVerification.Passed(expected, report));
         Assert(!SetupVerification.Passed([], new ProbeReport()));
+    });
+    ProbeReport SharedDns(string verdict, string validity) => new()
+    {
+        Results = Enumerable.Range(0, 3).Select(i => new DomainResult
+        {
+            Domain = $"host{i}.example", Group = "target", DnsVerdict = verdict, Verdict = "sorunsuz",
+            DnsValidity = new() { ["system"] = validity },
+            Dns = [new DnsAnswer("system", true, [IPAddress.Parse("128.116.44.3")], null)]
+        }).ToList()
+    };
+    Check("Shared Roblox CDN IP matching DoH is not a sinkhole", () =>
+    {
+        var report = SharedDns("aynı", "belirsiz(Reset)"); ProbeRunner.ApplySinkholes(report);
+        Assert(report.Sinkholes.Count == 0 && report.Results.All(r => r.Verdict == "sorunsuz"));
+    });
+    Check("Shared CDN IP with valid certificate is not a sinkhole", () =>
+    {
+        var report = SharedDns("farklı ama geçerli (CDN)", "geçerli"); ProbeRunner.ApplySinkholes(report);
+        Assert(report.Sinkholes.Count == 0 && report.Results.All(r => r.Verdict == "sorunsuz"));
+    });
+    Check("Shared untrusted DNS answer is still detected", () =>
+    {
+        var report = SharedDns("farklı, belirsiz(Timeout)", "belirsiz(Timeout)"); ProbeRunner.ApplySinkholes(report);
+        Assert(report.Sinkholes.Count == 1 && report.Results.All(r => r.Verdict == "DNS engeli"));
     });
 }
 finally

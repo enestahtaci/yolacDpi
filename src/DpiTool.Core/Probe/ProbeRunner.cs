@@ -214,15 +214,18 @@ public static class ProbeRunner
         return labels.Count == 0 ? "sorunsuz" : string.Join(" + ", labels);
     }
 
-    /// <summary>Sistem DNS'i aynı IP'yi 3+ farklı alan adına veriyorsa bu bir engel sayfası/kara delik IP'sidir.</summary>
-    static void ApplySinkholes(ProbeReport rep)
+    /// <summary>Only suspicious shared answers count: CDNs legitimately share IP addresses.</summary>
+    internal static void ApplySinkholes(ProbeReport rep)
     {
+        bool Trusted(DomainResult r) => r.DnsVerdict == "aynı" || r.DnsValidity.GetValueOrDefault("system") == "geçerli";
         var counts = rep.Results
+            .Where(r => !Trusted(r))
             .SelectMany(r => r.Dns.Where(a => a.Resolver == "system" && a.Ok).SelectMany(a => a.Ips.Select(i => i.ToString()).Distinct()))
             .GroupBy(x => x).Where(g => g.Count() >= 3).ToDictionary(g => g.Key, g => g.Count());
         rep.Sinkholes = counts.Keys.ToList();
         foreach (var r in rep.Results)
         {
+            if (Trusted(r)) continue;
             var hit = r.Dns.FirstOrDefault(a => a.Resolver == "system")?.Ips.Select(i => i.ToString()).FirstOrDefault(counts.ContainsKey);
             if (hit == null || r.DnsVerdict.StartsWith("DNS engeli")) continue;
             r.DnsVerdict = $"DNS engeli: sistem DNS {hit} (sinkhole, {counts[hit]} alan adında aynı IP)";
